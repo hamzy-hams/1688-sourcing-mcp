@@ -6,6 +6,7 @@
 
 [![PyPI version](https://img.shields.io/pypi/v/1688-sourcing-mcp?color=blue&label=PyPI)](https://pypi.org/project/1688-sourcing-mcp/)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.hamzy--hams%2F1688--sourcing--mcp-blue)](https://registry.modelcontextprotocol.io)
+[![Glama MCP Score](https://glama.ai/mcp/servers/hamzy-hams/1688-sourcing-mcp/badges/score.svg)](https://glama.ai/mcp/servers/hamzy-hams/1688-sourcing-mcp)
 [![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Python%20Stdlib)-brightgreen)](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/pyproject.toml)
 
@@ -119,6 +120,8 @@ Published on the **Official MCP Registry** as `io.github.hamzy-hams/1688-sourcin
 ```
 
 *(Without `uvx`, run `pip install 1688-sourcing-mcp` and set `"command": "1688-sourcing-mcp"`, `"args": []`.)*
+
+You can also inspect the server on [**Glama (`hamzy-hams/1688-sourcing-mcp`)**](https://glama.ai/mcp/servers/hamzy-hams/1688-sourcing-mcp) to browse its tool schemas, check its quality score, or test it online with [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 
 ---
 
