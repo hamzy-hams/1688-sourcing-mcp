@@ -1,5 +1,8 @@
 # `1688-sourcing-mcp` — 1688 Factory Verification & True USD Sourcing MCP Server
 
+[![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.hamzy--hams%2F1688--sourcing--mcp-blue)](https://registry.modelcontextprotocol.io)
+
 Zero-dependency Python Model Context Protocol (MCP) server wrapping the live Apify Actor [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence).
 
 Give Claude Desktop, Cursor, Windsurf, or any stdio MCP agent direct access to Chinese factory intelligence—without 1688 login cookies, Chinese proxy setup, or raw Hanzi JSON dumps.

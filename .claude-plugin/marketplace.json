@@ -6,13 +6,13 @@
   },
   "metadata": {
     "description": "1688.com factory verification, decoy/accessory-bait filtering, and true USD wholesale sourcing via Apify.",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "plugins": [
     {
       "name": "1688-sourcing",
       "description": "Search 1688.com in English, audit factory integrity, filter decoy SKUs, and compute true USD wholesale landed estimates.",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "source": "./",
       "mcpServers": {
         "1688-sourcing": {

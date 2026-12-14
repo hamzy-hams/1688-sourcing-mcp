@@ -15,7 +15,7 @@ from typing import Any, BinaryIO, Callable
 ACTOR_SLUG_TILDE = "hamyhams~1688-ai-sourcing-factory-intelligence"
 DEFAULT_APIFY_BASE_URL = "https://api.apify.com"
 SERVER_NAME = "1688-sourcing-mcp"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.1.1"
 SUPPORTED_PROTOCOL_VERSION = "2024-11-05"
 
 _SECRET_PATTERNS = (

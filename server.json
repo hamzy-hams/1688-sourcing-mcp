@@ -3,7 +3,16 @@
   "name": "io.github.hamzy-hams/1688-sourcing-mcp",
   "title": "1688 AI Sourcing & Factory Intelligence MCP",
   "description": "Verify 1688.com factories, filter decoy SKUs, and extract true USD wholesale pricing via Apify.",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/assets/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/hamzy-hams/1688-sourcing-mcp",
     "source": "github"
