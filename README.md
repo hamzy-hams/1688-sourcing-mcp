@@ -30,7 +30,7 @@ Give Claude Desktop, Cursor, Windsurf, or any stdio MCP agent direct access to C
 ### Option A: Run Directly From Local Clone (Zero `pip install` Needed)
 
 ```bash
-git clone <repo-url> 1688-sourcing-mcp
+git clone https://github.com/hamzy-hams/1688-sourcing-mcp.git 1688-sourcing-mcp
 ```
 
 #### Claude Desktop (`claude_desktop_config.json`)
@@ -83,6 +83,12 @@ Then set `"command": "1688-sourcing-mcp"` with `"args": []` in your MCP client c
    > *"Audit `https://detail.1688.com/offer/642701022199.html` with `audit_1688_offer_urls`. Check whether they are a real manufacturer or a trading company, list any ¥1 decoy SKUs stripped, and extract carton specs from the description images."*
 3. **Fast Market Price Sweep:**
    > *"Run `scan_1688_wholesale_prices` on `portable espresso maker` (`max_items=25`) to estimate median wholesale USD pricing across 1688 suppliers."*
+
+---
+
+## Live Benchmark Sample
+
+See [`benchmarks/verified_1688_factories_sample.csv`](benchmarks/verified_1688_factories_sample.csv) and [`benchmarks/README.md`](benchmarks/README.md) for a curated on-category sample from 3 live Apify Cloud FBA sourcing audits (factory integrity scores, direct-manufacturer vs. trader split, true wholesale USD prices, MOQs, and sea freight estimates).
 
 ---
 
