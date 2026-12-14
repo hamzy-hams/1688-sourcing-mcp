@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.hamzy-hams/1688-sourcing-mcp",
   "title": "1688 AI Sourcing & Factory Intelligence MCP",
-  "description": "Verify 1688.com factories, filter decoy/accessory-bait SKUs, and extract true USD wholesale pricing via Apify.",
+  "description": "Verify 1688.com factories, filter decoy SKUs, and extract true USD wholesale pricing via Apify.",
   "version": "0.1.0",
   "repository": {
     "url": "https://github.com/hamzy-hams/1688-sourcing-mcp",
