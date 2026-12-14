@@ -5,14 +5,14 @@
     "url": "https://github.com/hamzy-hams"
   },
   "metadata": {
-    "description": "1688.com factory verification, decoy/accessory-bait filtering, and true USD wholesale sourcing via Zero-MCP Skill, CLI, or MCP.",
-    "version": "0.2.0"
+    "description": "1688.com factory verification, reverse image factory search, decoy/accessory-bait filtering, and true USD wholesale sourcing via Zero-MCP Skill, CLI, or MCP.",
+    "version": "0.3.0"
   },
   "plugins": [
     {
       "name": "1688-sourcing-skill",
-      "description": "Recommended (Zero-MCP): Lightweight 1688 factory verification & true USD wholesale sourcing skill via one-shot uvx CLI or curl (~40 idle tokens).",
-      "version": "0.2.0",
+      "description": "Recommended (Zero-MCP): Lightweight 1688 factory verification & reverse image factory finder skill via one-shot uvx CLI or curl (~40 idle tokens).",
+      "version": "0.3.0",
       "source": "./",
       "strict": false,
       "skills": [
@@ -21,13 +21,13 @@
     },
     {
       "name": "1688-sourcing-mcp",
-      "description": "Streamable HTTP MCP server for 1688.com factory integrity auditing, decoy SKU stripping, and true USD wholesale landed estimates via Apify.",
-      "version": "0.2.0",
+      "description": "Streamable HTTP MCP server for 1688.com factory integrity auditing, reverse image factory search, decoy SKU stripping, and true USD wholesale estimates via Apify.",
+      "version": "0.3.0",
       "source": "./",
       "mcpServers": {
         "1688-sourcing": {
           "type": "http",
-          "url": "https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence"
+          "url": "https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence,hamyhams/1688-reverse-image-factory-finder"
         }
       }
     }

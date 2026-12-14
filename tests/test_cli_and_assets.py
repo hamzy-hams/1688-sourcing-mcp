@@ -235,15 +235,110 @@ class TestCliCommandsAndFormatters(unittest.TestCase):
         self.assertNotIn(secret, err_http.getvalue())
         self.assertIn("[REDACTED]", err_http.getvalue())
 
+    def test_image_subcommand_routes_urls_offers_base64_and_formats_similarity(self) -> None:
+        captured: dict[str, object] = {}
+
+        def fake_runner(payload: dict) -> list[dict]:
+            captured["payload"] = payload
+            return [
+                {
+                    "offer_id": "812345678901",
+                    "url": "https://detail.1688.com/offer/812345678901.html",
+                    "title_en": "304 Insulated Tumbler",
+                    "similarity_score": 0.87,
+                    "match_rank": 1,
+                    "effective_wholesale_min_usd": 2.45,
+                    "effective_wholesale_max_usd": 3.10,
+                    "moq": 50,
+                    "has_decoy_pricing": True,
+                    "factory_intelligence": {
+                        "classification": "verified_manufacturer",
+                        "integrity_score": 88,
+                        "company_name_en": "Yongkang Cup Factory",
+                        "location_en": "Jinhua, Zhejiang",
+                    },
+                }
+            ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            img_file = Path(tmpdir) / "photo.jpg"
+            img_file.write_bytes(b"\xff\xd8\xff\xe0TESTJPEG")
+
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            rc = cli.main(
+                [
+                    "image",
+                    "https://m.media-amazon.com/images/I/sample.jpg",
+                    "https://detail.1688.com/offer/944759232751.html",
+                    "--base64-file",
+                    str(img_file),
+                    "--max-per-image",
+                    "6",
+                    "--one-per-supplier",
+                    "--min-similarity",
+                    "0.5",
+                    "--price-min",
+                    "1.5",
+                    "--price-max",
+                    "8.0",
+                    "--province",
+                    "Guangdong",
+                    "--province",
+                    "浙江",
+                    "--max-budget-usd",
+                    "0.05",
+                    "--format",
+                    "md",
+                ],
+                runner=fake_runner,
+                stdout=out_buf,
+                stderr=err_buf,
+            )
+
+        self.assertEqual(rc, 0, msg=err_buf.getvalue())
+        payload = captured["payload"]
+        self.assertEqual(payload["imageUrls"], ["https://m.media-amazon.com/images/I/sample.jpg"])
+        self.assertEqual(payload["similarToOffers"], ["https://detail.1688.com/offer/944759232751.html"])
+        self.assertEqual(len(payload["imagesBase64"]), 1)
+        self.assertEqual(payload["maxResultsPerImage"], 6)
+        self.assertTrue(payload["onlyVerifiedManufacturers"])
+        self.assertTrue(payload["onePerSupplier"])
+        self.assertTrue(payload["excludeAds"])
+        self.assertEqual(payload["minSimilarity"], 0.5)
+        self.assertEqual(payload["provinces"], ["Guangdong", "浙江"])
+        self.assertEqual(payload["maxTotalChargeUsd"], 0.05)
+
+        md_out = out_buf.getvalue()
+        self.assertIn("1688 Visual Factory Matches", md_out)
+        self.assertIn("sim=0.87", md_out)
+        self.assertIn("88/100 (verified_manufacturer)", md_out)
+
+    def test_image_base64_file_rejects_non_image_secret_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            secret_file = Path(tmpdir) / ".env"
+            secret_file.write_text("APIFY_TOKEN=apify_api_supersecret123456\n", encoding="utf-8")
+
+            err_buf = io.StringIO()
+            rc = cli.main(
+                ["image", "--base64-file", str(secret_file)],
+                runner=lambda p: [],
+                stdout=io.StringIO(),
+                stderr=err_buf,
+            )
+        self.assertEqual(rc, 2)
+        self.assertIn("Refusing to upload non-image file", err_buf.getvalue())
+        self.assertNotIn("apify_api_supersecret123456", err_buf.getvalue())
+
 
 class TestDistributionAssetsAndVersionParity(unittest.TestCase):
     def test_version_parity_and_zero_dependencies(self) -> None:
-        self.assertEqual(sourcing_1688_mcp.__version__, "0.2.0")
-        self.assertEqual(server.SERVER_VERSION, "0.2.0")
+        self.assertEqual(sourcing_1688_mcp.__version__, "0.3.0")
+        self.assertEqual(server.SERVER_VERSION, "0.3.0")
 
         pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertEqual(pyproject["project"]["name"], "1688-sourcing-mcp")
-        self.assertEqual(pyproject["project"]["version"], "0.2.0")
+        self.assertEqual(pyproject["project"]["version"], "0.3.0")
         self.assertEqual(pyproject["project"]["dependencies"], [])
         scripts = pyproject["project"]["scripts"]
         self.assertEqual(scripts["1688-sourcing"], "sourcing_1688_mcp.cli:main")
@@ -251,23 +346,29 @@ class TestDistributionAssetsAndVersionParity(unittest.TestCase):
 
     def test_server_json_mcp_registry_constraints(self) -> None:
         data = json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))
-        self.assertEqual(data["version"], "0.2.0")
+        self.assertEqual(data["version"], "0.3.0")
         self.assertEqual(data["name"], "io.github.hamzy-hams/1688-sourcing-mcp")
         self.assertLessEqual(len(data["description"]), 100)
         self.assertGreater(len(data["description"]), 20)
         self.assertEqual(data["icons"][0]["sizes"], ["512x512"])
         self.assertTrue(data["remotes"][0]["url"].startswith("https://mcp.apify.com/"))
+        self.assertIn("hamyhams/1688-reverse-image-factory-finder", data["remotes"][0]["url"])
 
     def test_openapi_31_schema_validity(self) -> None:
         spec = json.loads((REPO_ROOT / "openapi.json").read_text(encoding="utf-8"))
         self.assertEqual(spec["openapi"], "3.1.0")
-        self.assertEqual(spec["info"]["version"], "0.2.0")
+        self.assertEqual(spec["info"]["version"], "0.3.0")
         self.assertEqual(spec["components"]["securitySchemes"]["bearerAuth"]["scheme"], "bearer")
 
         endpoint = "/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items"
         self.assertIn(endpoint, spec["paths"])
         post_op = spec["paths"][endpoint]["post"]
         self.assertEqual(post_op["operationId"], "run1688FactoryIntelligence")
+
+        img_endpoint = "/v2/acts/hamyhams~1688-reverse-image-factory-finder/run-sync-get-dataset-items"
+        self.assertIn(img_endpoint, spec["paths"])
+        self.assertEqual(spec["paths"][img_endpoint]["post"]["operationId"], "run1688ReverseImageFactoryFinder")
+        self.assertIn("ImageActorInput", spec["components"]["schemas"])
 
         props = spec["components"]["schemas"]["ActorInput"]["properties"]
         for expected_field in (
@@ -293,7 +394,7 @@ class TestDistributionAssetsAndVersionParity(unittest.TestCase):
 
     def test_claude_marketplace_glama_skill_and_llms_txt(self) -> None:
         mp = json.loads((REPO_ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
-        self.assertEqual(mp["metadata"]["version"], "0.2.0")
+        self.assertEqual(mp["metadata"]["version"], "0.3.0")
         self.assertNotIn("homepage", mp["metadata"])
         plugins_by_name = {p["name"]: p for p in mp["plugins"]}
         self.assertIn("1688-sourcing-skill", plugins_by_name)

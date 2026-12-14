@@ -10,7 +10,7 @@
 [![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Python%20Stdlib)-brightgreen)](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/pyproject.toml)
 
-**100% zero-dependency Python CLI (`1688-sourcing`), Zero-MCP Agent Skill (~40 idle tokens), OpenAPI 3.1 Action, and stdio MCP server** wrapping the live Apify engine [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence).
+**100% zero-dependency Python CLI (`1688-sourcing`), Zero-MCP Agent Skill (~40 idle tokens), OpenAPI 3.1 Action, and stdio MCP server** wrapping the Apify 1688 sourcing suite: [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence) and [**1688 Reverse Image Factory Finder (`hamyhams/1688-reverse-image-factory-finder`)**](https://apify.com/hamyhams/1688-reverse-image-factory-finder).
 
 Search 1688.com in plain English or Chinese, filter out 30%-markup trading companies (`经销批发`) **before billing ($0)**, strip `¥0.01` / `¥1` deposit & spare-part bait SKUs, deduplicate to **1 best offer per unique factory**, and get clean B2B English specs + true wholesale USD tiers + landed air/sea freight estimates—without 1688 login cookies or Chinese proxy setup.
 
@@ -20,7 +20,7 @@ Search 1688.com in plain English or Chinese, filter out 30%-markup trading compa
 
 ## Head-to-Head Benchmark (78 Live 1688 FBA Listings Audited)
 
-| Sourcing & Cost Metric | Legacy BYO-Proxy Scrapers (`$4.99–$7.98/1k`) | Generic MT Scrapers (`~$2.90/1k`) | **`1688-sourcing-mcp` (`v0.2.0`)** |
+| Sourcing & Cost Metric | Legacy BYO-Proxy Scrapers (`$4.99–$7.98/1k`) | Generic MT Scrapers (`~$2.90/1k`) | **`1688-sourcing-mcp` (`v0.3.0`)** |
 |---|---|---|---|
 | **Chinese Proxy / 1688 Login** | Buyer must supply CN proxy (`+$10–$30/mo`) | Included | **Included (`$0` setup, `$0` start fee)** |
 | **Trading Middlemen (`经销批发`)** | Billed at full price (`0%` filtered) | Billed at full price (`0%` filtered) | **Pre-filtered at `$0` (`0–100` Factory Score)** |
@@ -56,6 +56,11 @@ Pure Python >= 3.10 standard library (`dependencies = []`). Default `--format md
 
 ```bash
 export APIFY_TOKEN="apify_api_..."
+
+# Reverse-image factory search from Amazon/Shopify/TikTok photo ($0.0035/match flat, $0 start fee)
+uvx --from 1688-sourcing-mcp 1688-sourcing image \
+  "https://m.media-amazon.com/images/I/61Cev2aFG5L._AC_SX695_.jpg" \
+  --max-per-image 10 --one-per-supplier --province Guangdong --max-budget-usd 0.05
 
 # Direct verified-factory shortlist (1 best offer per unique factory, MOQ <= 300, $0.05 hard cap)
 uvx --from 1688-sourcing-mcp 1688-sourcing search "316 stainless steel insulated tumbler" \

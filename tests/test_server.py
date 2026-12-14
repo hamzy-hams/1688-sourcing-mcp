@@ -59,6 +59,7 @@ class TestMcpServerProtocolAndTools(unittest.TestCase):
                 "search_verified_1688_factories",
                 "audit_1688_offer_urls",
                 "scan_1688_wholesale_prices",
+                "search_1688_by_image",
             ],
         )
 
@@ -213,6 +214,62 @@ class TestMcpServerProtocolAndTools(unittest.TestCase):
         )
         self.assertEqual(audit_payload["maxTotalChargeUsd"], 0.02)
 
+    def test_search_1688_by_image_payload_validation_and_slug_routing(self) -> None:
+        p = server.build_actor_input_for_tool(
+            "search_1688_by_image",
+            {
+                "image_urls": ["https://m.media-amazon.com/images/I/sample.jpg"],
+                "similar_to_offers": ["944759232751"],
+                "max_results_per_image": 8,
+                "only_verified_manufacturers": True,
+                "one_per_supplier": True,
+                "exclude_ads": True,
+                "min_similarity": 0.45,
+                "price_min_usd": 1.5,
+                "price_max_usd": 12.0,
+                "provinces": ["Guangdong", "浙江"],
+                "max_total_charge_usd": 0.05,
+            },
+        )
+        self.assertEqual(p["imageUrls"], ["https://m.media-amazon.com/images/I/sample.jpg"])
+        self.assertEqual(p["similarToOffers"], ["944759232751"])
+        self.assertEqual(p["maxResultsPerImage"], 8)
+        self.assertTrue(p["onlyVerifiedManufacturers"])
+        self.assertTrue(p["onePerSupplier"])
+        self.assertTrue(p["excludeAds"])
+        self.assertEqual(p["minSimilarity"], 0.45)
+        self.assertEqual(p["priceMin"], 1.5)
+        self.assertEqual(p["priceMax"], 12.0)
+        self.assertEqual(p["provinces"], ["Guangdong", "浙江"])
+        self.assertEqual(p["maxTotalChargeUsd"], 0.05)
+
+        with self.assertRaises(server.McpToolError):
+            server.build_actor_input_for_tool("search_1688_by_image", {})
+
+        self.assertEqual(
+            server.actor_slug_for_tool("search_1688_by_image"),
+            "hamyhams~1688-reverse-image-factory-finder",
+        )
+        self.assertEqual(
+            server.actor_slug_for_tool("search_verified_1688_factories"),
+            "hamyhams~1688-ai-sourcing-factory-intelligence",
+        )
+
+        captured = {}
+
+        def fake_opener(req, timeout=0):
+            captured["url"] = req.full_url
+            return _FakeHttpResponse(b'[{"offer_id":"812345678901","similarity_score":0.88}]')
+
+        items = server.run_actor_sync_items(
+            p,
+            actor_slug=server.actor_slug_for_tool("search_1688_by_image"),
+            token="apify_api_TestImageToken123",
+            opener=fake_opener,
+        )
+        self.assertIn("hamyhams~1688-reverse-image-factory-finder/run-sync-get-dataset-items", captured["url"])
+        self.assertEqual(items[0]["similarity_score"], 0.88)
+
         with self.assertRaises(server.McpToolError):
             server.build_actor_input(
                 "scan_1688_wholesale_prices",
@@ -228,6 +285,25 @@ class TestMcpServerProtocolAndTools(unittest.TestCase):
             rc = server.main([])
             self.assertEqual(rc, 0)
             mocked_stdio.assert_called_once()
+
+    def test_security_base_url_https_and_malformed_content_length(self) -> None:
+        with self.assertRaises(server.McpToolError):
+            server.run_actor_sync_items(
+                {"keywords": ["tumbler"]},
+                token="apify_api_Secret123",
+                base_url="http://evil.example.com",
+            )
+
+        # Malformed and oversized Content-Length must return -32700 without crashing serve_stdio
+        bad_stream = (
+            b"Content-Length: notanumber\r\n\r\n"
+            b"Content-Length: 999999999\r\n\r\n"
+        )
+        out_buf = io.BytesIO()
+        server.serve_stdio(io.BytesIO(bad_stream), out_buf)
+        raw = out_buf.getvalue().decode("utf-8")
+        self.assertIn("-32700", raw)
+        self.assertIn("Invalid Content-Length", raw)
 
 
 if __name__ == "__main__":

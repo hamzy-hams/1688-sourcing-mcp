@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "1688 AI Sourcing & Factory Intelligence API",
-    "version": "0.2.0",
-    "description": "Search 1688.com in English or Chinese, filter out trading middlemen before billing ($0), strip ¥1 & spare-part decoy SKUs, deduplicate to one best offer per factory, and extract B2B English specs + true USD wholesale tiers + air/sea freight estimates."
+    "version": "0.3.0",
+    "description": "Search 1688.com by keyword or product photo, filter out trading middlemen and sponsored ads before billing ($0), strip ¥1 & spare-part decoy SKUs, deduplicate to one best offer per factory, and extract B2B English specs + true USD wholesale tiers + air/sea freight estimates."
   },
   "servers": [
     {
@@ -84,6 +84,93 @@
           },
           "201": {
             "description": "Array of enriched 1688 wholesale offer and factory verification records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnrichedOfferRecord"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input payload."
+          },
+          "401": {
+            "description": "Missing or invalid Apify API token."
+          }
+        }
+      }
+    },
+    "/v2/acts/hamyhams~1688-reverse-image-factory-finder/run-sync-get-dataset-items": {
+      "post": {
+        "operationId": "run1688ReverseImageFactoryFinder",
+        "summary": "Reverse-search 1688 verified factories by product photo, Base64, or similar 1688 offer",
+        "description": "Synchronously executes hamyhams/1688-reverse-image-factory-finder on Apify ($0.0035/item flat, zero start/base/hidden detail fees) and returns factory-verified visual matches.",
+        "parameters": [
+          {
+            "name": "timeout",
+            "in": "query",
+            "required": false,
+            "description": "Synchronous execution timeout in seconds (default 240).",
+            "schema": {
+              "type": "integer",
+              "default": 240,
+              "minimum": 15,
+              "maximum": 300
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Dataset output format.",
+            "schema": {
+              "type": "string",
+              "enum": ["json"],
+              "default": "json"
+            }
+          },
+          {
+            "name": "clean",
+            "in": "query",
+            "required": false,
+            "description": "Return clean dataset items without internal metadata fields.",
+            "schema": {
+              "type": "string",
+              "enum": ["1", "0"],
+              "default": "1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageActorInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Array of factory-verified 1688 visual match records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnrichedOfferRecord"
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Array of factory-verified 1688 visual match records.",
             "content": {
               "application/json": {
                 "schema": {
@@ -213,6 +300,66 @@
           }
         }
       },
+      "ImageActorInput": {
+        "type": "object",
+        "description": "Provide at least one of `imageUrls`, `imagesBase64`, or `similarToOffers` to reverse-search 1688 factories by photo.",
+        "properties": {
+          "imageUrls": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Public HTTP/HTTPS product photo URLs (Amazon, Shopify, TikTok, AliExpress)."
+          },
+          "imagesBase64": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Base64-encoded product images or data URIs."
+          },
+          "similarToOffers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Existing 1688 offer URLs or numeric offer IDs to find look-alike factories."
+          },
+          "maxResultsPerImage": {
+            "type": "integer",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "onlyVerifiedManufacturers": {
+            "type": "boolean",
+            "default": true
+          },
+          "onePerSupplier": {
+            "type": "boolean",
+            "default": false
+          },
+          "excludeAds": {
+            "type": "boolean",
+            "default": true
+          },
+          "minSimilarity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "priceMin": {
+            "type": "number",
+            "minimum": 0
+          },
+          "priceMax": {
+            "type": "number",
+            "minimum": 0
+          },
+          "provinces": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "maxTotalChargeUsd": {
+            "type": "number",
+            "minimum": 0.0035
+          }
+        }
+      },
       "FactoryIntelligence": {
         "type": "object",
         "properties": {
@@ -300,6 +447,15 @@
           },
           "url": {
             "type": "string"
+          },
+          "source_image_ref": {
+            "type": ["string", "null"]
+          },
+          "match_rank": {
+            "type": ["integer", "null"]
+          },
+          "similarity_score": {
+            "type": ["number", "null"]
           },
           "title_en": {
             "type": ["string", "null"]

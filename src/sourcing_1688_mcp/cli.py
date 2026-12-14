@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 from pathlib import Path
 import sys
@@ -69,8 +70,17 @@ def _extract_row(item: dict[str, Any]) -> dict[str, str]:
     decoy = "STRIPPED" if item.get("has_decoy_pricing") else "Clean"
     url = str(item.get("url") or (f"https://detail.1688.com/offer/{offer_id}.html" if offer_id != "N/A" else ""))
 
+    sim_val = item.get("similarity_score")
+    rank_val = item.get("match_rank")
+    visual_tag = ""
+    if sim_val is not None:
+        visual_tag = f"sim={float(sim_val):.2f}"
+    elif rank_val:
+        visual_tag = f"#{int(rank_val)}"
+
     return {
         "offer_id": offer_id,
+        "visual": visual_tag,
         "title": title,
         "factory": score_badge,
         "supplier": supplier_loc,
@@ -107,46 +117,58 @@ def format_items(items: list[dict[str, Any]], fmt: str, *, mode: str = "search")
         )
 
     rows = [_extract_row(item) for item in items]
+    has_visual = any(r["visual"] for r in rows)
 
     if fmt == "md":
-        lines = [
-            f"### 1688 Factory Intelligence ({len(rows)} offer{'s' if len(rows) != 1 else ''})",
-            "",
-            "| Offer ID | Title (EN/ZH) | Factory Score | Supplier & Location | True USD | MOQ | Decoy | Freight/u | URL |",
-            "|---|---|---|---|---|---:|---|---|---|",
-        ]
+        if has_visual:
+            lines = [
+                f"### 1688 Visual Factory Matches ({len(rows)} offer{'s' if len(rows) != 1 else ''})",
+                "",
+                "| Offer ID | Match | Title (EN/ZH) | Factory Score | Supplier & Location | True USD | MOQ | Decoy | Freight/u | URL |",
+                "|---|---|---|---|---|---|---:|---|---|---|",
+            ]
+        else:
+            lines = [
+                f"### 1688 Factory Intelligence ({len(rows)} offer{'s' if len(rows) != 1 else ''})",
+                "",
+                "| Offer ID | Title (EN/ZH) | Factory Score | Supplier & Location | True USD | MOQ | Decoy | Freight/u | URL |",
+                "|---|---|---|---|---|---:|---|---|---|",
+            ]
         for r in rows:
-            lines.append(
-                "| "
-                + " | ".join(
-                    [
-                        _escape_md_cell(r["offer_id"]),
-                        _escape_md_cell(_truncate(r["title"], 58)),
-                        _escape_md_cell(r["factory"]),
-                        _escape_md_cell(_truncate(r["supplier"], 44)),
-                        _escape_md_cell(r["usd"]),
-                        _escape_md_cell(r["moq"]),
-                        _escape_md_cell(r["decoy"]),
-                        _escape_md_cell(r["freight"]),
-                        _escape_md_cell(r["url"]),
-                    ]
-                )
-                + " |"
+            cells = [_escape_md_cell(r["offer_id"])]
+            if has_visual:
+                cells.append(_escape_md_cell(r["visual"] or "-"))
+            cells.extend(
+                [
+                    _escape_md_cell(_truncate(r["title"], 58)),
+                    _escape_md_cell(r["factory"]),
+                    _escape_md_cell(_truncate(r["supplier"], 44)),
+                    _escape_md_cell(r["usd"]),
+                    _escape_md_cell(r["moq"]),
+                    _escape_md_cell(r["decoy"]),
+                    _escape_md_cell(r["freight"]),
+                    _escape_md_cell(r["url"]),
+                ]
             )
+            lines.append("| " + " | ".join(cells) + " |")
         return "\n".join(lines)
 
     if fmt == "table":
-        cols = [
-            ("offer_id", "OFFER_ID", 14),
-            ("factory", "FACTORY_SCORE", 28),
-            ("usd", "TRUE_USD", 15),
-            ("moq", "MOQ", 6),
-            ("decoy", "DECOY", 8),
-            ("freight", "FREIGHT/U", 19),
-            ("supplier", "SUPPLIER", 36),
-            ("title", "TITLE", 44),
-            ("url", "URL", 46),
-        ]
+        cols = [("offer_id", "OFFER_ID", 14)]
+        if has_visual:
+            cols.append(("visual", "MATCH", 9))
+        cols.extend(
+            [
+                ("factory", "FACTORY_SCORE", 28),
+                ("usd", "TRUE_USD", 15),
+                ("moq", "MOQ", 6),
+                ("decoy", "DECOY", 8),
+                ("freight", "FREIGHT/U", 19),
+                ("supplier", "SUPPLIER", 36),
+                ("title", "TITLE", 44),
+                ("url", "URL", 46),
+            ]
+        )
         prepared: list[dict[str, str]] = []
         widths: dict[str, int] = {key: len(header) for key, header, _ in cols}
         for r in rows:
@@ -241,6 +263,68 @@ def build_parser() -> argparse.ArgumentParser:
     _add_buyer_filter_flags(p_scan)
     _add_output_flags(p_scan)
 
+    p_image = subparsers.add_parser(
+        "image",
+        help="Reverse-search 1688 factories by product photo URL, local file (--base64-file), or 1688 offer URL/ID ($0.0035/item flat).",
+    )
+    p_image.add_argument(
+        "targets",
+        nargs="*",
+        help="Product image URLs (Amazon/Shopify/TikTok) or 1688 offer URLs/IDs (auto-routed).",
+    )
+    p_image.add_argument(
+        "--base64-file",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="Local product photo file to encode as Base64 and search (repeatable).",
+    )
+    p_image.add_argument(
+        "--similar-offer",
+        action="append",
+        default=[],
+        metavar="URL_OR_ID",
+        help="Existing 1688 offer URL or numeric ID to find visually similar factories (repeatable).",
+    )
+    p_image.add_argument(
+        "--max-per-image",
+        type=int,
+        default=10,
+        help="Max factory-verified matches per input image (1-100, default: 10).",
+    )
+    p_image.add_argument(
+        "--verified-only",
+        action="store_true",
+        help="Return only verified/likely manufacturers ($0 for traders; enabled by default unless --all-suppliers).",
+    )
+    p_image.add_argument(
+        "--all-suppliers",
+        action="store_true",
+        help="Include trading companies as well (disables default verified-manufacturers-only filter).",
+    )
+    p_image.add_argument(
+        "--one-per-supplier",
+        action="store_true",
+        help="Deduplicate to at most 1 best match per unique factory/supplier ($0 for skipped duplicates).",
+    )
+    p_image.add_argument(
+        "--include-ads",
+        action="store_true",
+        help="Include 1688 sponsored/P4P ad listings (excluded by default at $0).",
+    )
+    p_image.add_argument("--min-similarity", type=float, metavar="SCORE", help="Minimum visual similarity score (0.0-2.0).")
+    p_image.add_argument("--price-min", type=float, metavar="USD", help="Minimum true wholesale unit price in USD.")
+    p_image.add_argument("--price-max", type=float, metavar="USD", help="Maximum true wholesale unit price in USD.")
+    p_image.add_argument(
+        "--province",
+        action="append",
+        default=[],
+        metavar="STR",
+        help="Filter by supplier province or city in EN or ZH (repeatable, e.g. --province Guangdong).",
+    )
+    p_image.add_argument("--max-budget-usd", type=float, metavar="USD", help="Hard PPE budget cap in USD for this run.")
+    _add_output_flags(p_image)
+
     subparsers.add_parser("mcp", help="Start the JSON-RPC 2.0 stdio MCP server.")
     return parser
 
@@ -294,7 +378,61 @@ def build_actor_payload_from_ns(ns: argparse.Namespace) -> tuple[str, dict[str, 
         }
         return "scan", server.build_actor_input_for_tool("scan_1688_wholesale_prices", tool_args)
 
-    raise _CliUsageError("Please specify a subcommand: search, audit, scan, or mcp.")
+    if ns.command == "image":
+        image_urls: list[str] = []
+        similar_offers: list[str] = list(ns.similar_offer or [])
+        for raw_tok in ns.targets or []:
+            tok = raw_tok.strip()
+            if not tok:
+                continue
+            low = tok.lower()
+            if (tok.isdigit() and 8 <= len(tok) <= 16) or "1688.com/offer/" in low or "offerid=" in low:
+                similar_offers.append(tok)
+            else:
+                image_urls.append(tok)
+
+        images_base64: list[str] = []
+        for file_path in ns.base64_file or []:
+            p = Path(file_path)
+            if not p.is_file():
+                raise server.McpToolError(f"Image file not found: {file_path}")
+            size = p.stat().st_size
+            if size == 0 or size > 15 * 1024 * 1024:
+                raise server.McpToolError(f"Image file must be between 1 byte and 15 MB: {file_path}")
+            raw_bytes = p.read_bytes()
+            is_supported_image = (
+                raw_bytes.startswith(b"\xff\xd8\xff")
+                or raw_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+                or (len(raw_bytes) >= 12 and raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP")
+                or raw_bytes.startswith((b"GIF87a", b"GIF89a", b"BM"))
+            )
+            if not is_supported_image:
+                raise server.McpToolError(
+                    f"Refusing to upload non-image file via --base64-file (expected JPEG/PNG/WebP/GIF/BMP): {file_path}"
+                )
+            images_base64.append(base64.b64encode(raw_bytes).decode("ascii"))
+
+        provinces: list[str] = []
+        for prov_item in ns.province or []:
+            provinces.extend(part.strip() for part in prov_item.split(",") if part.strip())
+
+        tool_args = {
+            "image_urls": image_urls,
+            "images_base64": images_base64,
+            "similar_to_offers": similar_offers,
+            "max_results_per_image": ns.max_per_image,
+            "only_verified_manufacturers": True if ns.verified_only else (not ns.all_suppliers),
+            "one_per_supplier": ns.one_per_supplier,
+            "exclude_ads": not ns.include_ads,
+            "min_similarity": ns.min_similarity,
+            "price_min_usd": ns.price_min,
+            "price_max_usd": ns.price_max,
+            "provinces": provinces if provinces else None,
+            "max_total_charge_usd": ns.max_budget_usd,
+        }
+        return "image", server.build_actor_input_for_tool("search_1688_by_image", tool_args)
+
+    raise _CliUsageError("Please specify a subcommand: search, audit, scan, image, or mcp.")
 
 
 def main(
@@ -329,7 +467,8 @@ def main(
         print(f"error: {server.redact_secrets(str(exc))}", file=err_stream)
         return 2
 
-    call_runner = runner or (lambda actor_input: server.run_actor_sync_items(actor_input))
+    target_slug = server.actor_slug_for_tool("search_1688_by_image") if mode == "image" else server.ACTOR_SLUG_TILDE
+    call_runner = runner or (lambda actor_input: server.run_actor_sync_items(actor_input, actor_slug=target_slug))
     try:
         if runner is None:
             server.get_apify_token()

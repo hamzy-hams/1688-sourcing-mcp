@@ -15,6 +15,10 @@ from typing import Any, BinaryIO, Callable, Sequence
 from sourcing_1688_mcp import __version__
 
 ACTOR_SLUG_TILDE = "hamyhams~1688-ai-sourcing-factory-intelligence"
+IMAGE_ACTOR_SLUG_TILDE = os.environ.get(
+    "APIFY_1688_IMAGE_ACTOR_ID",
+    "hamyhams~1688-reverse-image-factory-finder",
+)
 DEFAULT_APIFY_BASE_URL = "https://api.apify.com"
 SERVER_NAME = "1688-sourcing-mcp"
 SERVER_VERSION = __version__
@@ -26,7 +30,7 @@ _SECRET_PATTERNS = (
     re.compile(r"([?&]token=)[^&\s\"']+", re.IGNORECASE),
 )
 
-_CLI_FORWARD_ARGS = frozenset({"-h", "--help", "-V", "--version", "search", "audit", "scan", "mcp"})
+_CLI_FORWARD_ARGS = frozenset({"-h", "--help", "-V", "--version", "search", "audit", "scan", "image", "mcp"})
 
 
 class McpToolError(RuntimeError):
@@ -56,9 +60,31 @@ def get_apify_token() -> str:
     return token
 
 
+def actor_slug_for_tool(name: str) -> str:
+    if name == "search_1688_by_image":
+        return os.environ.get("APIFY_1688_IMAGE_ACTOR_ID", IMAGE_ACTOR_SLUG_TILDE)
+    return ACTOR_SLUG_TILDE
+
+
+def _validate_apify_base_url(raw_url: str) -> str:
+    """Require HTTPS for remote Apify endpoints so APIFY_TOKEN is never sent in cleartext."""
+    cleaned = raw_url.strip().rstrip("/")
+    parsed = urllib.parse.urlparse(cleaned)
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    if scheme == "https" and host:
+        return cleaned
+    if scheme == "http" and host in ("localhost", "127.0.0.1", "::1"):
+        return cleaned
+    raise McpToolError(
+        "APIFY_API_BASE_URL must use https:// (or http://localhost for local tests)."
+    )
+
+
 def run_actor_sync_items(
     actor_input: dict[str, Any],
     *,
+    actor_slug: str | None = None,
     token: str | None = None,
     base_url: str | None = None,
     timeout_secs: int = 240,
@@ -66,9 +92,12 @@ def run_actor_sync_items(
 ) -> list[dict[str, Any]]:
     """Invoke Apify run-sync-get-dataset-items via Authorization header and return dataset items."""
     resolved_token = token if token is not None else get_apify_token()
-    api_base = (base_url or os.environ.get("APIFY_API_BASE_URL") or DEFAULT_APIFY_BASE_URL).rstrip("/")
+    api_base = _validate_apify_base_url(
+        base_url or os.environ.get("APIFY_API_BASE_URL") or DEFAULT_APIFY_BASE_URL
+    )
+    target_slug = (actor_slug or ACTOR_SLUG_TILDE).strip()
     query = urllib.parse.urlencode({"timeout": int(timeout_secs), "format": "json", "clean": "1"})
-    url = f"{api_base}/v2/acts/{ACTOR_SLUG_TILDE}/run-sync-get-dataset-items?{query}"
+    url = f"{api_base}/v2/acts/{target_slug}/run-sync-get-dataset-items?{query}"
     payload_bytes = json.dumps(actor_input, ensure_ascii=False).encode("utf-8")
 
     req = urllib.request.Request(
@@ -262,6 +291,82 @@ TOOLS_MANIFEST: list[dict[str, Any]] = [
             "required": ["keyword"],
         },
     },
+    {
+        "name": "search_1688_by_image",
+        "description": (
+            "Reverse-search 1688.com China factories by product photo URL, Base64 image, or existing 1688 offer URL/ID. "
+            "Flat $0.0035/item (zero start/base/hidden detail fees); pre-filters sponsored ads, trading middlemen, "
+            "and wrong provinces at $0 before billing, strips ¥1 decoy SKUs, and returns B2B English specs + true USD tiers."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "image_urls": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Public HTTP/HTTPS product photo URLs (Amazon, Shopify, TikTok, AliExpress).",
+                },
+                "images_base64": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Base64-encoded product images or data URIs.",
+                },
+                "similar_to_offers": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Existing 1688 offer URLs or numeric offer IDs to find visually similar factories.",
+                },
+                "max_results_per_image": {
+                    "type": "integer",
+                    "description": "Maximum factory-verified matches per input photo (1-100, default 10).",
+                    "default": 10,
+                    "minimum": 1,
+                    "maximum": 100,
+                },
+                "only_verified_manufacturers": {
+                    "type": "boolean",
+                    "description": "Discard trading middlemen before billing ($0 charged; default true).",
+                    "default": True,
+                },
+                "one_per_supplier": {
+                    "type": "boolean",
+                    "description": "Deduplicate to at most 1 best match per unique factory/supplier ($0 for skipped).",
+                    "default": False,
+                },
+                "exclude_ads": {
+                    "type": "boolean",
+                    "description": "Drop 1688 sponsored/P4P listings before billing ($0; default true).",
+                    "default": True,
+                },
+                "min_similarity": {
+                    "type": "number",
+                    "description": "Minimum visual similarity score required (0.0-2.0).",
+                    "minimum": 0,
+                    "maximum": 2,
+                },
+                "price_min_usd": {
+                    "type": "number",
+                    "description": "Minimum true wholesale price in USD (after ¥1 decoy SKU stripping).",
+                    "minimum": 0,
+                },
+                "price_max_usd": {
+                    "type": "number",
+                    "description": "Maximum true wholesale price in USD (after ¥1 decoy SKU stripping).",
+                    "minimum": 0,
+                },
+                "provinces": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Target supplier provinces/cities in EN or ZH (e.g. ['Guangdong', 'Zhejiang']).",
+                },
+                "max_total_charge_usd": {
+                    "type": "number",
+                    "description": "Optional hard PPE spend cap in USD (e.g. 0.05).",
+                    "exclusiveMinimum": 0,
+                },
+            },
+        },
+    },
 ]
 
 
@@ -406,6 +511,72 @@ def build_actor_input_for_tool(name: str, arguments: dict[str, Any] | None) -> d
         _apply_optional_v02_filters(payload, args)
         return payload
 
+    if name == "search_1688_by_image":
+        image_urls = _parse_string_list(args.get("image_urls")) if args.get("image_urls") is not None else []
+        if args.get("image_url"):
+            single = str(args["image_url"]).strip()
+            if single and single not in image_urls:
+                image_urls.append(single)
+        images_base64 = _parse_string_list(args.get("images_base64")) if args.get("images_base64") is not None else []
+        similar_offers = (
+            _parse_string_list(args.get("similar_to_offers")) if args.get("similar_to_offers") is not None else []
+        )
+        if not (image_urls or images_base64 or similar_offers):
+            raise McpToolError(
+                "Provide at least one non-empty `image_urls`, `images_base64`, or `similar_to_offers` value."
+            )
+
+        max_per_img = max(1, min(100, int(args.get("max_results_per_image", 10))))
+        payload = {
+            "maxResultsPerImage": max_per_img,
+            "onlyVerifiedManufacturers": bool(args.get("only_verified_manufacturers", True)),
+            "onePerSupplier": bool(args.get("one_per_supplier", False)),
+            "excludeAds": bool(args.get("exclude_ads", True)),
+            "proxyConfiguration": default_proxy,
+        }
+        if image_urls:
+            payload["imageUrls"] = image_urls
+        if images_base64:
+            payload["imagesBase64"] = images_base64
+        if similar_offers:
+            payload["similarToOffers"] = similar_offers
+
+        if args.get("min_similarity") is not None:
+            sim = float(args["min_similarity"])
+            if sim < 0 or sim > 2:
+                raise McpToolError("`min_similarity` must be between 0 and 2.")
+            payload["minSimilarity"] = sim
+
+        price_min_raw = args.get("price_min_usd", args.get("priceMin"))
+        price_max_raw = args.get("price_max_usd", args.get("priceMax"))
+        price_min: float | None = None
+        price_max: float | None = None
+        if price_min_raw is not None:
+            price_min = float(price_min_raw)
+            if price_min < 0:
+                raise McpToolError("`price_min_usd` cannot be negative.")
+            payload["priceMin"] = price_min
+        if price_max_raw is not None:
+            price_max = float(price_max_raw)
+            if price_max < 0:
+                raise McpToolError("`price_max_usd` cannot be negative.")
+            payload["priceMax"] = price_max
+        if price_min is not None and price_max is not None and price_min > price_max:
+            raise McpToolError("`price_min_usd` cannot be greater than `price_max_usd`.")
+
+        if args.get("provinces") is not None:
+            provinces = _parse_string_list(args.get("provinces"))
+            if provinces:
+                payload["provinces"] = provinces
+
+        if args.get("max_total_charge_usd") is not None:
+            budget = float(args["max_total_charge_usd"])
+            if budget <= 0:
+                raise McpToolError("`max_total_charge_usd` must be greater than 0.")
+            payload["maxTotalChargeUsd"] = budget
+
+        return payload
+
     raise KeyError(f"Unknown tool: {name}")
 
 
@@ -429,7 +600,8 @@ def execute_tool_call(
             "content": [{"type": "text", "text": redact_secrets(str(exc))}],
         }
 
-    call_runner = runner or (lambda payload: run_actor_sync_items(payload))
+    target_slug = actor_slug_for_tool(name)
+    call_runner = runner or (lambda payload: run_actor_sync_items(payload, actor_slug=target_slug))
     try:
         items = call_runner(actor_input)
     except McpToolError as exc:
@@ -552,7 +724,18 @@ def serve_stdio(
                     headers[hk.strip().lower()] = hv.strip()
             if b"content-length" in headers:
                 use_content_length = True
-                length = int(headers[b"content-length"])
+                try:
+                    length = int(headers[b"content-length"])
+                except ValueError:
+                    length = -1
+                if length < 0 or length > 32 * 1024 * 1024:
+                    err_resp = {
+                        "jsonrpc": "2.0",
+                        "id": None,
+                        "error": {"code": -32700, "message": "Invalid Content-Length"},
+                    }
+                    _write_message(writer, err_resp, content_length=True)
+                    continue
                 raw_payload = reader.read(length)
             else:
                 raw_payload = stripped

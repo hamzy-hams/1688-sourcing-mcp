@@ -1,6 +1,6 @@
-"""Zero-dependency MCP stdio server wrapping hamyhams/1688-ai-sourcing-factory-intelligence."""
+"""Zero-dependency CLI & MCP stdio server wrapping 1688 Factory Intelligence & Reverse Image Finder."""
 
 from __future__ import annotations
 
 __all__ = ["__version__"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"
