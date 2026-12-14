@@ -1,0 +1,26 @@
+{
+  "name": "1688-sourcing-mcp",
+  "owner": {
+    "name": "hamyhams",
+    "url": "https://github.com/hamzy-hams"
+  },
+  "metadata": {
+    "description": "1688.com factory verification, decoy/accessory-bait filtering, and true USD wholesale sourcing via Apify.",
+    "version": "0.1.0",
+    "homepage": "https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence"
+  },
+  "plugins": [
+    {
+      "name": "1688-sourcing",
+      "description": "Search 1688.com in English, audit factory integrity, filter decoy SKUs, and compute true USD wholesale landed estimates.",
+      "version": "0.1.0",
+      "source": "./",
+      "mcpServers": {
+        "1688-sourcing": {
+          "type": "http",
+          "url": "https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence"
+        }
+      }
+    }
+  ]
+}

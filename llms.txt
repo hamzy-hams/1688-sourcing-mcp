@@ -1,0 +1,19 @@
+# 1688-sourcing-mcp
+
+> Zero-dependency MCP server and Apify Actor for 1688.com (阿里巴巴1688) factory verification, decoy/accessory-bait SKU filtering, and true USD wholesale pricing.
+
+## Endpoints
+- Apify Store: https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence
+- Remote Streamable HTTP MCP: https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence
+- GitHub Repository: https://github.com/hamzy-hams/1688-sourcing-mcp
+
+## Core Capabilities
+- English-to-Chinese (1688) wholesale product search
+- Factory Integrity Score (OEM/ODM manufacturer vs trading middleman detection)
+- Decoy / accessory-bait SKU filtering for accurate unit pricing in USD
+- Drop-in input compatibility for `zen-studio/1688-wholesale-scraper` and `scrapewise/alibaba-1688-scraper` payloads
+
+## Tools
+- `search_1688_factories`: Search 1688.com offers with English keywords and factory/decoy filtering.
+- `audit_1688_offer`: Deep-audit a specific 1688 offer URL or ID for factory integrity and true SKU pricing.
+- `get_1688_actor_info`: Return Apify Actor metadata, pricing, and task presets.
