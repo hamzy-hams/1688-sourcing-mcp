@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "1688-sourcing-mcp"
+version = "0.1.0"
+description = "Zero-dependency MCP stdio server for 1688 factory verification, decoy SKU filtering, and true USD wholesale sourcing via Apify."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "hamyhams" }
+]
+keywords = ["mcp", "1688", "sourcing", "alibaba", "fba", "apify", "b2b"]
+dependencies = []
+
+[project.scripts]
+1688-sourcing-mcp = "sourcing_1688_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
