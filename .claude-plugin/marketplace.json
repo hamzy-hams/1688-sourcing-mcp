@@ -6,8 +6,7 @@
   },
   "metadata": {
     "description": "1688.com factory verification, decoy/accessory-bait filtering, and true USD wholesale sourcing via Apify.",
-    "version": "0.1.0",
-    "homepage": "https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence"
+    "version": "0.1.0"
   },
   "plugins": [
     {
