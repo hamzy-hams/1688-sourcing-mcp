@@ -1,0 +1,385 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "1688 AI Sourcing & Factory Intelligence API",
+    "version": "0.2.0",
+    "description": "Search 1688.com in English or Chinese, filter out trading middlemen before billing ($0), strip ¥1 & spare-part decoy SKUs, deduplicate to one best offer per factory, and extract B2B English specs + true USD wholesale tiers + air/sea freight estimates."
+  },
+  "servers": [
+    {
+      "url": "https://api.apify.com",
+      "description": "Apify REST API v2"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items": {
+      "post": {
+        "operationId": "run1688FactoryIntelligence",
+        "summary": "Search 1688 verified factories or audit specific 1688 offer URLs/IDs",
+        "description": "Synchronously executes hamyhams/1688-ai-sourcing-factory-intelligence on Apify and returns enriched B2B factory & wholesale offer records.",
+        "parameters": [
+          {
+            "name": "timeout",
+            "in": "query",
+            "required": false,
+            "description": "Synchronous execution timeout in seconds (default 240).",
+            "schema": {
+              "type": "integer",
+              "default": 240,
+              "minimum": 15,
+              "maximum": 300
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Dataset output format.",
+            "schema": {
+              "type": "string",
+              "enum": ["json"],
+              "default": "json"
+            }
+          },
+          {
+            "name": "clean",
+            "in": "query",
+            "required": false,
+            "description": "Return clean dataset items without internal metadata fields.",
+            "schema": {
+              "type": "string",
+              "enum": ["1", "0"],
+              "default": "1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActorInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Array of enriched 1688 wholesale offer and factory verification records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnrichedOfferRecord"
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Array of enriched 1688 wholesale offer and factory verification records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnrichedOfferRecord"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input payload."
+          },
+          "401": {
+            "description": "Missing or invalid Apify API token."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Apify API token (get $5/month free credit at https://console.apify.com/settings/integrations)."
+      }
+    },
+    "schemas": {
+      "ActorInput": {
+        "type": "object",
+        "description": "Provide either `keywords` for 1688 discovery or `offerUrlsOrIds` for targeted due diligence.",
+        "properties": {
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Product search keywords in English or Chinese (e.g. ['stainless steel insulated tumbler'])."
+          },
+          "offerUrlsOrIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Direct detail.1688.com / m.1688.com URLs or numeric 1688 offer IDs."
+          },
+          "maxItems": {
+            "type": "integer",
+            "default": 10,
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Maximum qualified, deduplicated offers to deliver and charge for."
+          },
+          "includeFullDetails": {
+            "type": "boolean",
+            "default": true,
+            "description": "true ($0.0035/offer): full SKU matrix, decoy stripping & factory report. false ($0.001/card): fast wholesale search card scan."
+          },
+          "aiNormalizeEnglish": {
+            "type": "boolean",
+            "default": true,
+            "description": "Normalize Chinese titles, SKUs, and attributes into clean industrial B2B English."
+          },
+          "extractImageSpecs": {
+            "type": "boolean",
+            "default": false,
+            "description": "Extract embedded size charts/certs from description images ($0.002 conditional add-on only when specs are found)."
+          },
+          "onlyVerifiedManufacturers": {
+            "type": "boolean",
+            "default": true,
+            "description": "Pre-charge filter: return only verified_manufacturer / likely_manufacturer offers; discard trading middlemen at $0."
+          },
+          "minIntegrityScore": {
+            "type": "integer",
+            "default": 60,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Pre-charge filter: minimum 0-100 Factory Integrity Score required."
+          },
+          "onePerSupplier": {
+            "type": "boolean",
+            "default": false,
+            "description": "Pre-charge deduplication: deliver at most 1 best offer per unique 1688 factory/supplier ($0 for skipped duplicates)."
+          },
+          "priceMin": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Pre-charge filter: minimum true wholesale unit price in USD (after ¥1 decoy stripping)."
+          },
+          "priceMax": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Pre-charge filter: maximum true wholesale unit price in USD (after ¥1 decoy stripping)."
+          },
+          "maxMoq": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pre-charge filter: discard offers whose required Minimum Order Quantity exceeds this cap."
+          },
+          "province": {
+            "type": "string",
+            "description": "Pre-charge filter: target province in English or Chinese (e.g. 'Guangdong', 'Zhejiang')."
+          },
+          "city": {
+            "type": "string",
+            "description": "Pre-charge filter: target industrial cluster/city in English or Chinese (e.g. 'Shenzhen', 'Yongkang', 'Yiwu')."
+          },
+          "excludeKeywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Pre-charge filter: skip offers matching blocked keywords in English or Chinese (e.g. ['lid only', '配件'])."
+          },
+          "maxTotalChargeUsd": {
+            "type": "number",
+            "minimum": 0.001,
+            "description": "Optional hard PPE spend cap in USD for this run (e.g. 0.05 or 0.50)."
+          },
+          "cnyToUsdRate": {
+            "type": "number",
+            "minimum": 0.01,
+            "description": "Optional manual CNY->USD exchange rate override."
+          }
+        }
+      },
+      "FactoryIntelligence": {
+        "type": "object",
+        "properties": {
+          "classification": {
+            "type": "string",
+            "description": "Supplier classification (verified_manufacturer, likely_manufacturer, trading_company, unknown)."
+          },
+          "integrity_score": {
+            "type": "integer",
+            "description": "0-100 deterministic Factory Integrity Score."
+          },
+          "company_name_en": {
+            "type": ["string", "null"],
+            "description": "Normalized English company name."
+          },
+          "location_en": {
+            "type": ["string", "null"],
+            "description": "Industrial cluster / city & province in English."
+          },
+          "verification_signals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "risk_flags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PriceTier": {
+        "type": "object",
+        "properties": {
+          "min_qty": {
+            "type": "integer"
+          },
+          "max_qty": {
+            "type": ["integer", "null"]
+          },
+          "price_cny": {
+            "type": "number"
+          },
+          "price_usd": {
+            "type": ["number", "null"]
+          }
+        }
+      },
+      "SkuVariant": {
+        "type": "object",
+        "properties": {
+          "sku_id": {
+            "type": "string"
+          },
+          "name_zh": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": ["string", "null"]
+          },
+          "price_cny": {
+            "type": ["number", "null"]
+          },
+          "price_usd": {
+            "type": ["number", "null"]
+          },
+          "stock": {
+            "type": ["integer", "null"]
+          },
+          "image_url": {
+            "type": ["string", "null"]
+          },
+          "is_decoy": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnrichedOfferRecord": {
+        "type": "object",
+        "properties": {
+          "offer_id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "title_en": {
+            "type": ["string", "null"]
+          },
+          "title_zh": {
+            "type": "string"
+          },
+          "category_summary_en": {
+            "type": ["string", "null"]
+          },
+          "currency_rate_cny_usd": {
+            "type": "number"
+          },
+          "effective_wholesale_min_usd": {
+            "type": ["number", "null"]
+          },
+          "effective_wholesale_max_usd": {
+            "type": ["number", "null"]
+          },
+          "effective_wholesale_min_cny": {
+            "type": ["number", "null"]
+          },
+          "effective_wholesale_max_cny": {
+            "type": ["number", "null"]
+          },
+          "has_decoy_pricing": {
+            "type": "boolean"
+          },
+          "decoy_reason": {
+            "type": ["string", "null"]
+          },
+          "moq": {
+            "type": "integer"
+          },
+          "unit_en": {
+            "type": ["string", "null"]
+          },
+          "logistics_weight_kg": {
+            "type": ["number", "null"]
+          },
+          "estimated_air_freight_usd_per_unit": {
+            "type": ["number", "null"]
+          },
+          "estimated_sea_freight_usd_per_unit": {
+            "type": ["number", "null"]
+          },
+          "sales_volume_signal": {
+            "type": ["string", "null"]
+          },
+          "factory_intelligence": {
+            "$ref": "#/components/schemas/FactoryIntelligence"
+          },
+          "specs_en": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "image_extracted_specs_en": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "price_tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceTier"
+            }
+          },
+          "skus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkuVariant"
+            }
+          },
+          "fetch_mode": {
+            "type": "string"
+          },
+          "ai_normalized": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

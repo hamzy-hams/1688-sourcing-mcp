@@ -1,19 +1,35 @@
-# 1688-sourcing-mcp
+# 1688-sourcing-mcp (v0.2.0)
 
-> Zero-dependency MCP server and Apify Actor for 1688.com (阿里巴巴1688) factory verification, decoy/accessory-bait SKU filtering, and true USD wholesale pricing.
+> Zero-dependency Python CLI, Zero-MCP Agent Skill (~40 idle tokens), OpenAPI 3.1 Action, and stdio MCP server for 1688.com (阿里巴巴1688) factory verification, decoy/accessory-bait SKU filtering, and true USD wholesale pricing via Apify.
 
-## Endpoints
-- Apify Store: https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence
-- Remote Streamable HTTP MCP: https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence
+## Canonical Endpoints & Manifests
+- Apify Store Actor: https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence
+- PyPI Package (`1688-sourcing-mcp`): https://pypi.org/project/1688-sourcing-mcp/
 - GitHub Repository: https://github.com/hamzy-hams/1688-sourcing-mcp
+- OpenAPI 3.1 Schema (Custom GPTs, Dify.ai, Vertex Agent Builder): https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/openapi.json
+- Remote Streamable HTTP MCP: https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence
+- Synchronous REST API: POST https://api.apify.com/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items (Header: `Authorization: Bearer $APIFY_TOKEN`)
 
-## Core Capabilities
-- English-to-Chinese (1688) wholesale product search
-- Factory Integrity Score (OEM/ODM manufacturer vs trading middleman detection)
-- Decoy / accessory-bait SKU filtering for accurate unit pricing in USD
-- Drop-in input compatibility for `zen-studio/1688-wholesale-scraper` and `scrapewise/alibaba-1688-scraper` payloads
+## Zero-MCP Agent Skill & One-Shot CLI
+- Install Agent Skill (Claude Code, Codex, Cursor, Windsurf, Antigravity):
+  `npx skills add hamzy-hams/1688-sourcing-mcp`
+- Run One-Shot CLI without permanent install (`uvx`):
+  `uvx --from 1688-sourcing-mcp 1688-sourcing search "316 stainless steel tumbler" --max 10 --min-score 65 --one-per-supplier --max-moq 300 --max-budget-usd 0.05`
+  `uvx --from 1688-sourcing-mcp 1688-sourcing scan "portable espresso maker" --max 20 --price-min 8 --price-max 35`
+  `uvx --from 1688-sourcing-mcp 1688-sourcing audit https://detail.1688.com/offer/741928371923.html`
+- Install via `pip` / `pipx`:
+  `pip install 1688-sourcing-mcp`
 
-## Tools
-- `search_1688_factories`: Search 1688.com offers with English keywords and factory/decoy filtering.
-- `audit_1688_offer`: Deep-audit a specific 1688 offer URL or ID for factory integrity and true SKU pricing.
-- `get_1688_actor_info`: Return Apify Actor metadata, pricing, and task presets.
+## Synchronous cURL REST Fallback
+```bash
+curl -sS -X POST \
+  "https://api.apify.com/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items?timeout=240&format=json&clean=1" \
+  -H "Authorization: Bearer $APIFY_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"keywords":["stainless steel insulated tumbler"],"maxItems":10,"includeFullDetails":true,"onlyVerifiedManufacturers":true,"minIntegrityScore":65,"onePerSupplier":true,"maxTotalChargeUsd":0.05}'
+```
+
+## MCP Tools (`1688-sourcing-mcp` / `1688-sourcing mcp`)
+- `search_verified_1688_factories`: Search 1688.com in English or Chinese and return only verified/likely direct manufacturers (`$0.0035/offer`; filtered trading middlemen and `one_per_supplier` duplicates cost `$0`), with buyer filters (`max_moq`, `price_min_usd`, `price_max_usd`, `province`, `city`, `exclude_keywords`, `max_total_charge_usd`).
+- `audit_1688_offer_urls`: Audit specific `detail.1688.com` / `m.1688.com` offer URLs or numeric offer IDs for 0-100 Factory Integrity Score, Super/Source Factory & SGS/TUV signals, decoy SKU stripping, B2B English specs, and embedded description-image spec tables.
+- `scan_1688_wholesale_prices`: Fast, low-cost (`$0.001/card`) wholesale market scan across 1688 search cards for rapid USD price discovery and deterministic factory screening.

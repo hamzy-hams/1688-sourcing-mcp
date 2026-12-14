@@ -10,12 +10,14 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, BinaryIO, Callable
+from typing import Any, BinaryIO, Callable, Sequence
+
+from sourcing_1688_mcp import __version__
 
 ACTOR_SLUG_TILDE = "hamyhams~1688-ai-sourcing-factory-intelligence"
 DEFAULT_APIFY_BASE_URL = "https://api.apify.com"
 SERVER_NAME = "1688-sourcing-mcp"
-SERVER_VERSION = "0.1.1"
+SERVER_VERSION = __version__
 SUPPORTED_PROTOCOL_VERSION = "2024-11-05"
 
 _SECRET_PATTERNS = (
@@ -24,9 +26,11 @@ _SECRET_PATTERNS = (
     re.compile(r"([?&]token=)[^&\s\"']+", re.IGNORECASE),
 )
 
+_CLI_FORWARD_ARGS = frozenset({"-h", "--help", "-V", "--version", "search", "audit", "scan", "mcp"})
+
 
 class McpToolError(RuntimeError):
-    """Sanitized operational error surfaced cleanly in MCP tool result content."""
+    """Sanitized operational error surfaced cleanly in MCP tool result content or CLI stderr."""
 
 
 def redact_secrets(text: str, extra_secrets: tuple[str, ...] = ()) -> str:
@@ -47,7 +51,7 @@ def get_apify_token() -> str:
     if not token:
         raise McpToolError(
             "Missing APIFY_TOKEN environment variable. Get a free $5/month Apify API token at "
-            "https://console.apify.com/settings/integrations and set APIFY_TOKEN in your MCP config."
+            "https://console.apify.com/settings/integrations and export APIFY_TOKEN='apify_api_...'."
         )
     return token
 
@@ -60,7 +64,7 @@ def run_actor_sync_items(
     timeout_secs: int = 240,
     opener: Callable[..., Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Invoke Apify run-sync-get-dataset-items and return parsed dataset records without leaking secrets."""
+    """Invoke Apify run-sync-get-dataset-items via Authorization header and return dataset items."""
     resolved_token = token if token is not None else get_apify_token()
     api_base = (base_url or os.environ.get("APIFY_API_BASE_URL") or DEFAULT_APIFY_BASE_URL).rstrip("/")
     query = urllib.parse.urlencode({"timeout": int(timeout_secs), "format": "json", "clean": "1"})
@@ -88,6 +92,11 @@ def run_actor_sync_items(
             err_body = exc.read().decode("utf-8", errors="replace")[:400]
         except Exception:
             err_body = ""
+        finally:
+            try:
+                exc.close()
+            except Exception:
+                pass
         safe_body = redact_secrets(err_body, (resolved_token,))
         safe_url = redact_secrets(url, (resolved_token,))
         raise McpToolError(f"Apify API HTTP {exc.code} calling {safe_url}: {safe_body}") from None
@@ -107,6 +116,48 @@ def run_actor_sync_items(
     if isinstance(parsed, dict) and isinstance(parsed.get("items"), list):
         return [item for item in parsed["items"] if isinstance(item, dict)]
     raise McpToolError("Unexpected response shape from Apify run-sync-get-dataset-items.")
+
+
+_BUYER_FILTER_PROPERTIES: dict[str, Any] = {
+    "one_per_supplier": {
+        "type": "boolean",
+        "description": "Deduplicate to at most 1 best offer per unique factory/supplier ($0 for skipped duplicates).",
+        "default": False,
+    },
+    "max_moq": {
+        "type": "integer",
+        "description": "Pre-charge filter: maximum Minimum Order Quantity allowed (e.g. 100 or 500).",
+        "minimum": 1,
+    },
+    "price_min_usd": {
+        "type": "number",
+        "description": "Pre-charge filter: minimum true wholesale unit price in USD (after ¥1 decoy stripping).",
+        "minimum": 0,
+    },
+    "price_max_usd": {
+        "type": "number",
+        "description": "Pre-charge filter: maximum true wholesale unit price in USD (after ¥1 decoy stripping).",
+        "minimum": 0,
+    },
+    "province": {
+        "type": "string",
+        "description": "Pre-charge filter: industrial province in English or Chinese (e.g. 'Guangdong', 'Zhejiang').",
+    },
+    "city": {
+        "type": "string",
+        "description": "Pre-charge filter: industrial city/cluster in English or Chinese (e.g. 'Shenzhen', 'Yongkang', 'Yiwu').",
+    },
+    "exclude_keywords": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Pre-charge filter: skip offers matching blocked keywords in English or Chinese (e.g. ['lid only', '配件']).",
+    },
+    "max_total_charge_usd": {
+        "type": "number",
+        "description": "Optional hard PPE spend cap in USD for this run (e.g. 0.05 or 0.50).",
+        "minimum": 0.001,
+    },
+}
 
 
 TOOLS_MANIFEST: list[dict[str, Any]] = [
@@ -143,6 +194,7 @@ TOOLS_MANIFEST: list[dict[str, Any]] = [
                     "description": "Extract size charts/certs from description images ($0.002 conditional OCR add-on).",
                     "default": False,
                 },
+                **_BUYER_FILTER_PROPERTIES,
             },
             "required": ["keyword"],
         },
@@ -168,6 +220,7 @@ TOOLS_MANIFEST: list[dict[str, Any]] = [
                     "description": "Extract embedded technical spec tables from description images (default true).",
                     "default": True,
                 },
+                "max_total_charge_usd": _BUYER_FILTER_PROPERTIES["max_total_charge_usd"],
             },
             "required": ["offer_urls"],
         },
@@ -192,6 +245,19 @@ TOOLS_MANIFEST: list[dict[str, Any]] = [
                     "minimum": 1,
                     "maximum": 200,
                 },
+                "only_verified_manufacturers": {
+                    "type": "boolean",
+                    "description": "When true, filter out trading companies pre-billing ($0).",
+                    "default": False,
+                },
+                "min_factory_score": {
+                    "type": "integer",
+                    "description": "Minimum 0-100 Factory Integrity Score required (default 0).",
+                    "default": 0,
+                    "minimum": 0,
+                    "maximum": 100,
+                },
+                **_BUYER_FILTER_PROPERTIES,
             },
             "required": ["keyword"],
         },
@@ -199,67 +265,151 @@ TOOLS_MANIFEST: list[dict[str, Any]] = [
 ]
 
 
+def _parse_string_list(raw: Any) -> list[str]:
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        return [part.strip() for part in raw.split(",") if part.strip()]
+    if isinstance(raw, (list, tuple)):
+        return [str(part).strip() for part in raw if str(part).strip()]
+    raise McpToolError("Expected a string or list of strings.")
+
+
+def _apply_optional_v02_filters(payload: dict[str, Any], args: dict[str, Any], *, budget_only: bool = False) -> None:
+    if args.get("max_total_charge_usd") is not None:
+        budget = float(args["max_total_charge_usd"])
+        if budget <= 0:
+            raise McpToolError("`max_total_charge_usd` must be greater than 0.")
+        payload["maxTotalChargeUsd"] = budget
+
+    if args.get("cny_to_usd_rate") is not None:
+        rate = float(args["cny_to_usd_rate"])
+        if rate <= 0:
+            raise McpToolError("`cny_to_usd_rate` must be greater than 0.")
+        payload["cnyToUsdRate"] = rate
+
+    if budget_only:
+        return
+
+    if args.get("one_per_supplier") is not None:
+        payload["onePerSupplier"] = bool(args["one_per_supplier"])
+
+    price_min_raw = args.get("price_min_usd", args.get("priceMin"))
+    price_max_raw = args.get("price_max_usd", args.get("priceMax"))
+    price_min: float | None = None
+    price_max: float | None = None
+    if price_min_raw is not None:
+        price_min = float(price_min_raw)
+        if price_min < 0:
+            raise McpToolError("`price_min_usd` cannot be negative.")
+        payload["priceMin"] = price_min
+    if price_max_raw is not None:
+        price_max = float(price_max_raw)
+        if price_max < 0:
+            raise McpToolError("`price_max_usd` cannot be negative.")
+        payload["priceMax"] = price_max
+    if price_min is not None and price_max is not None and price_min > price_max:
+        raise McpToolError("`price_min_usd` cannot be greater than `price_max_usd`.")
+
+    max_moq_raw = args.get("max_moq", args.get("maxMoq"))
+    if max_moq_raw is not None:
+        max_moq = int(max_moq_raw)
+        if max_moq < 1:
+            raise McpToolError("`max_moq` must be >= 1.")
+        payload["maxMoq"] = max_moq
+
+    province = str(args.get("province") or "").strip()
+    if province:
+        payload["province"] = province
+
+    city = str(args.get("city") or "").strip()
+    if city:
+        payload["city"] = city
+
+    exclude_raw = args.get("exclude_keywords", args.get("excludeKeywords"))
+    if exclude_raw is not None:
+        excluded = _parse_string_list(exclude_raw)
+        if excluded:
+            payload["excludeKeywords"] = excluded
+
+
 def build_actor_input_for_tool(name: str, arguments: dict[str, Any] | None) -> dict[str, Any]:
     args = arguments or {}
     default_proxy = {"useApifyProxy": True, "apifyProxyGroups": ["RESIDENTIAL"]}
 
     if name == "search_verified_1688_factories":
-        keyword = str(args.get("keyword") or "").strip()
-        if not keyword:
+        keywords = _parse_string_list(args.get("keywords")) if args.get("keywords") is not None else []
+        if not keywords:
+            keyword = str(args.get("keyword") or "").strip()
+            if keyword:
+                keywords = [keyword]
+        if not keywords:
             raise McpToolError("`keyword` must be a non-empty string.")
         max_items = max(1, min(100, int(args.get("max_items", 10))))
         min_score = max(0, min(100, int(args.get("min_factory_score", 60))))
         extract_ocr = bool(args.get("extract_image_specs", False))
-        return {
-            "keywords": [keyword],
+        only_verified = bool(args.get("only_verified_manufacturers", True))
+        ai_english = bool(args.get("ai_normalize_english", True))
+        payload: dict[str, Any] = {
+            "keywords": keywords,
             "maxItems": max_items,
             "includeFullDetails": True,
-            "aiNormalizeEnglish": True,
+            "aiNormalizeEnglish": ai_english,
             "extractImageSpecs": extract_ocr,
-            "onlyVerifiedManufacturers": True,
+            "onlyVerifiedManufacturers": only_verified,
             "minIntegrityScore": min_score,
             "proxyConfiguration": default_proxy,
         }
+        _apply_optional_v02_filters(payload, args)
+        return payload
 
     if name == "audit_1688_offer_urls":
-        raw_urls = args.get("offer_urls")
-        if isinstance(raw_urls, str):
-            urls = [u.strip() for u in raw_urls.split(",") if u.strip()]
-        elif isinstance(raw_urls, list):
-            urls = [str(u).strip() for u in raw_urls if str(u).strip()]
-        else:
-            urls = []
+        urls = _parse_string_list(args.get("offer_urls"))
         if not urls:
             raise McpToolError("`offer_urls` must contain at least one 1688 URL or offer ID.")
         extract_ocr = bool(args.get("extract_image_specs", True))
-        return {
+        ai_english = bool(args.get("ai_normalize_english", True))
+        payload = {
             "offerUrlsOrIds": urls,
             "maxItems": len(urls),
             "includeFullDetails": True,
-            "aiNormalizeEnglish": True,
+            "aiNormalizeEnglish": ai_english,
             "extractImageSpecs": extract_ocr,
             "onlyVerifiedManufacturers": False,
             "minIntegrityScore": 0,
             "proxyConfiguration": default_proxy,
         }
+        _apply_optional_v02_filters(payload, args, budget_only=True)
+        return payload
 
     if name == "scan_1688_wholesale_prices":
-        keyword = str(args.get("keyword") or "").strip()
-        if not keyword:
+        keywords = _parse_string_list(args.get("keywords")) if args.get("keywords") is not None else []
+        if not keywords:
+            keyword = str(args.get("keyword") or "").strip()
+            if keyword:
+                keywords = [keyword]
+        if not keywords:
             raise McpToolError("`keyword` must be a non-empty string.")
         max_items = max(1, min(200, int(args.get("max_items", 20))))
-        return {
-            "keywords": [keyword],
+        only_verified = bool(args.get("only_verified_manufacturers", False))
+        min_score = max(0, min(100, int(args.get("min_factory_score", 0))))
+        payload = {
+            "keywords": keywords,
             "maxItems": max_items,
             "includeFullDetails": False,
             "aiNormalizeEnglish": False,
             "extractImageSpecs": False,
-            "onlyVerifiedManufacturers": False,
-            "minIntegrityScore": 0,
+            "onlyVerifiedManufacturers": only_verified,
+            "minIntegrityScore": min_score,
             "proxyConfiguration": default_proxy,
         }
+        _apply_optional_v02_filters(payload, args)
+        return payload
 
     raise KeyError(f"Unknown tool: {name}")
+
+
+build_actor_input = build_actor_input_for_tool
 
 
 def execute_tool_call(
@@ -322,7 +472,7 @@ def handle_jsonrpc_message(
     req_id = msg.get("id")
     params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
 
-    # Notifications (no "id") never produce a response in JSON-RPC 2.0
+    # JSON-RPC 2.0 notifications have no "id" and must not emit a response.
     if not has_id:
         return None
 
@@ -435,7 +585,12 @@ def _write_message(writer: BinaryIO, payload: dict[str, Any], *, content_length:
     writer.flush()
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and (args[0] in _CLI_FORWARD_ARGS or args[0].startswith("-")):
+        from sourcing_1688_mcp import cli
+
+        return cli.main(args)
     serve_stdio()
     return 0
 

@@ -1,49 +1,115 @@
-# `1688-sourcing-mcp` — 1688 Factory Verification & True USD Sourcing MCP Server
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/assets/icon.png" alt="1688 AI Sourcing & Factory Intelligence" width="96" height="96" />
+</p>
 
-[![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
+# `1688-sourcing-mcp` — 1688 Factory Verification & True USD Sourcing (CLI, Zero-MCP Skill, OpenAPI & MCP)
+
+[![PyPI version](https://img.shields.io/pypi/v/1688-sourcing-mcp?color=blue&label=PyPI)](https://pypi.org/project/1688-sourcing-mcp/)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.hamzy--hams%2F1688--sourcing--mcp-blue)](https://registry.modelcontextprotocol.io)
+[![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Python%20Stdlib)-brightgreen)](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/pyproject.toml)
 
-Zero-dependency Python Model Context Protocol (MCP) server wrapping the live Apify Actor [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence).
+**100% zero-dependency Python CLI (`1688-sourcing`), Zero-MCP Agent Skill (~40 idle tokens), OpenAPI 3.1 Action, and stdio MCP server** wrapping the live Apify engine [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence).
 
-Give Claude Desktop, Cursor, Windsurf, or any stdio MCP agent direct access to Chinese factory intelligence—without 1688 login cookies, Chinese proxy setup, or raw Hanzi JSON dumps.
+Search 1688.com in plain English or Chinese, filter out 30%-markup trading companies (`经销批发`) **before billing ($0)**, strip `¥0.01` / `¥1` deposit & spare-part bait SKUs, deduplicate to **1 best offer per unique factory**, and get clean B2B English specs + true wholesale USD tiers + landed air/sea freight estimates—without 1688 login cookies or Chinese proxy setup.
 
-## Why Use This MCP Server?
-
-- **Zero External Dependencies:** Pure Python >= 3.11 standard library (`json`, `urllib.request`, `sys.stdin/stdout`). Runs cleanly via `python3 -m sourcing_1688_mcp.server` or `uvx` without dependency conflicts.
-- **Skips 30%-Markup Middlemen at $0:** Filters out 1688 trading companies (`经销批发`) before billing and scores real factories (`0–100 Factory Integrity Score`).
-- **Strips ¥1 & Accessory Bait SKUs:** Removes `¥0.01` deposit links and cheap spare-part SKUs so your agent quotes real wholesale USD tiers + estimated air/sea freight.
-- **Fits Inside Apify's Free $5 Monthly Credit:** Every Apify Free account includes **$5.00/month** in platform usage—enough for **~1,400 full factory audits** (`$0.0035/offer`) or **5,000 wholesale search cards** (`$0.001/card`).
-  - Get your free API token: [Apify Console -> Settings -> Integrations](https://console.apify.com/settings/integrations)
-  - Actor Store page: [apify.com/hamyhams/1688-ai-sourcing-factory-intelligence](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence)
+> **Free $5/Month Apify Credit Included:** Every free Apify account includes **$5.00/month** in platform usage—enough for **~1,400 full factory audits** (`$0.0035/offer`) or **5,000 wholesale search cards** (`$0.001/card`). Grab your token at [Apify Console → Settings → Integrations](https://console.apify.com/settings/integrations).
 
 ---
 
-## Exposed MCP Tools
+## Head-to-Head Benchmark (78 Live 1688 FBA Listings Audited)
 
-| Tool Name | Default Cost | Purpose |
-|---|---|---|
-| `search_verified_1688_factories` | `$0.0035 / factory` | Search 1688 in English or Chinese and return **only verified/likely direct manufacturers** (`min_factory_score=60` default, `max_items=10`). Filtered middlemen cost `$0`. |
-| `audit_1688_offer_urls` | `$0.0035 / offer` (+ `$0.002` if OCR specs extracted) | Audit specific `detail.1688.com` / `m.1688.com` URLs or offer IDs for factory authenticity, decoy SKUs, B2B English specs, and embedded description image spec charts (`extract_image_specs=True`). |
-| `scan_1688_wholesale_prices` | `$0.0010 / card` | Fast bulk search card scan (`max_items=20` default) for rapid wholesale price discovery and factory screening. |
+| Sourcing & Cost Metric | Legacy BYO-Proxy Scrapers (`$4.99–$7.98/1k`) | Generic MT Scrapers (`~$2.90/1k`) | **`1688-sourcing-mcp` (`v0.2.0`)** |
+|---|---|---|---|
+| **Chinese Proxy / 1688 Login** | Buyer must supply CN proxy (`+$10–$30/mo`) | Included | **Included (`$0` setup, `$0` start fee)** |
+| **Trading Middlemen (`经销批发`)** | Billed at full price (`0%` filtered) | Billed at full price (`0%` filtered) | **Pre-filtered at `$0` (`0–100` Factory Score)** |
+| **¥1 Deposit & Spare-Part Bait SKUs** | Corrupts `minPrice` (`¥0.01` / `¥1.00`) | Corrupts `minPrice` | **Stripped (`is_decoy: true` + True USD range)** |
+| **English Product & Spec Quality** | Raw Chinese Hanzi only | Literal Machine Translation spam | **Clean B2B Industrial English (LLM + Fallback)** |
+| **Unique Supplier Shortlist & Safety** | Duplicate listings from same shop | Variable | **`--one-per-supplier` + `--max-budget-usd` Cap** |
+| **Effective Cost per 100 Real Factories** *(at 55% 1688 trader ratio)* | `~$1.77` + BYO proxy bill | `~$0.64` (pays for 122 discarded traders) | **`$0.35 flat` (traders skipped pre-billing at `$0`)** |
+
+Full sample dataset: [`benchmarks/verified_1688_factories_sample.csv`](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/benchmarks/verified_1688_factories_sample.csv) and [`benchmarks/README.md`](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/benchmarks/README.md).
 
 ---
 
-## Installation & Configuration
+## 4 Ways to Use (Pick Your Stack)
 
-### Option A: Run Directly From Local Clone (Zero `pip install` Needed)
+### 1. Zero-MCP Agent Skill (Recommended for Claude Code, Codex, Cursor, Windsurf, Antigravity)
+
+Avoid permanent MCP tool-schema token bloat. Install the ~40-token `SKILL.md` that runs `uvx` (or pure `curl` fallback in bare containers) on demand:
 
 ```bash
-git clone https://github.com/hamzy-hams/1688-sourcing-mcp.git 1688-sourcing-mcp
+npx skills add hamzy-hams/1688-sourcing-mcp
 ```
 
-#### Claude Desktop (`claude_desktop_config.json`)
+Or in Claude Code Plugin Marketplace (`.claude-plugin/marketplace.json` exposes both `1688-sourcing-skill` Zero-MCP and `1688-sourcing-mcp` HTTP MCP):
+
+```text
+/plugin marketplace add hamzy-hams/1688-sourcing-mcp
+/plugin install 1688-sourcing-skill@1688-sourcing-mcp
+```
+
+### 2. One-Shot CLI (`uvx` or `pip install 1688-sourcing-mcp`)
+
+Pure Python >= 3.10 standard library (`dependencies = []`). Default `--format md` outputs token-compact Markdown tables (~75% fewer tokens than raw JSON); also supports `table`, `json`, `jsonl`, and `--out FILE`:
+
+```bash
+export APIFY_TOKEN="apify_api_..."
+
+# Direct verified-factory shortlist (1 best offer per unique factory, MOQ <= 300, $0.05 hard cap)
+uvx --from 1688-sourcing-mcp 1688-sourcing search "316 stainless steel insulated tumbler" \
+  --max 10 --min-score 65 --one-per-supplier --max-moq 300 \
+  --province Zhejiang --exclude "lid only,配件" --max-budget-usd 0.05
+
+# Fast wholesale price scan ($0.001/card)
+uvx --from 1688-sourcing-mcp 1688-sourcing scan "portable espresso maker" \
+  --max 20 --price-min 8 --price-max 35 --format table
+
+# Deep due diligence + image spec OCR on specific 1688 offer URLs or IDs
+uvx --from 1688-sourcing-mcp 1688-sourcing audit https://detail.1688.com/offer/741928371923.html
+```
+
+Or install permanently:
+
+```bash
+pip install 1688-sourcing-mcp
+1688-sourcing --help
+```
+
+### 3. OpenAPI 3.1 & Synchronous REST (`curl`, Custom GPTs, Dify.ai, Vertex, n8n)
+
+- **1-Click OpenAPI 3.1 Schema Import URL** (for OpenAI Custom GPT Actions, Dify.ai Custom Tools, and Vertex Agent Builder; select **Bearer** auth with your `APIFY_TOKEN`, operation `run1688FactoryIntelligence`):
+  ```text
+  https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/openapi.json
+  ```
+- **Single-Call Synchronous `curl` ( great for n8n `HTTP Request` nodes & scripts):**
+  ```bash
+  curl -sS -X POST \
+    "https://api.apify.com/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items?timeout=240&format=json&clean=1" \
+    -H "Authorization: Bearer $APIFY_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "keywords": ["silicone baby feeding set"],
+      "maxItems": 10,
+      "includeFullDetails": true,
+      "onlyVerifiedManufacturers": true,
+      "minIntegrityScore": 65,
+      "onePerSupplier": true,
+      "maxMoq": 500,
+      "maxTotalChargeUsd": 0.05
+    }'
+  ```
+
+### 4. MCP Server (Claude Desktop, Cursor, Windsurf, VS Code Copilot)
+
+Published on the **Official MCP Registry** as `io.github.hamzy-hams/1688-sourcing-mcp`. Run locally via `uvx` (stdio) or connect via Streamable HTTP (`https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence`):
 
 ```json
 {
   "mcpServers": {
     "1688-sourcing": {
-      "command": "python3",
-      "args": ["/absolute/path/to/1688-sourcing-mcp/src/sourcing_1688_mcp/server.py"],
+      "command": "uvx",
+      "args": ["1688-sourcing-mcp"],
       "env": {
         "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
       }
@@ -52,51 +118,22 @@ git clone https://github.com/hamzy-hams/1688-sourcing-mcp.git 1688-sourcing-mcp
 }
 ```
 
-#### Cursor / Windsurf (`.cursor/mcp.json`)
+*(Without `uvx`, run `pip install 1688-sourcing-mcp` and set `"command": "1688-sourcing-mcp"`, `"args": []`.)*
 
-```json
-{
-  "mcpServers": {
-    "1688-sourcing": {
-      "command": "python3",
-      "args": ["/absolute/path/to/1688-sourcing-mcp/src/sourcing_1688_mcp/server.py"],
-      "env": {
-        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
-      }
-    }
-  }
-}
-```
+---
 
-### Option B: Editable Package Install
+## Exposed MCP Tools & CLI Mapping
+
+| MCP Tool | CLI Subcommand | Flat Rate | Description |
+|---|---|---|---|
+| `search_verified_1688_factories` | `1688-sourcing search` | `$0.0035 / factory` | Search 1688 in English/Chinese and return **only verified/likely direct manufacturers** (`min_factory_score=60` default). Supports `one_per_supplier`, `max_moq`, `price_min_usd`, `price_max_usd`, `province`, `city`, `exclude_keywords`, `max_total_charge_usd`. Filtered middlemen = `$0`. |
+| `audit_1688_offer_urls` | `1688-sourcing audit` | `$0.0035 / offer` (+ `$0.002` conditional OCR) | Deep-audit specific `detail.1688.com` / `m.1688.com` URLs or offer IDs for 0–100 Factory Integrity Score, SGS/TÜV/Super Factory signals, decoy SKU stripping, and description-image spec charts. |
+| `scan_1688_wholesale_prices` | `1688-sourcing scan` | `$0.0010 / card` | Fast bulk search card scan (`max_items=20` default) for rapid USD price discovery and deterministic factory screening. |
+
+---
+
+## Development & Unit Tests
 
 ```bash
-pip install -e .
-```
-
-Then set `"command": "1688-sourcing-mcp"` with `"args": []` in your MCP client config.
-
----
-
-## Example Agent Prompts
-
-1. **Direct Factory Discovery (Amazon FBA):**
-   > *"Use `search_verified_1688_factories` to find 8 direct Chinese factories making stainless steel insulated tumblers with `min_factory_score` 65. Build a comparison table with English factory name, score, MOQ, true USD min/max price, and sea freight per unit."*
-2. **Supplier Due Diligence Before Deposit:**
-   > *"Audit `https://detail.1688.com/offer/642701022199.html` with `audit_1688_offer_urls`. Check whether they are a real manufacturer or a trading company, list any ¥1 decoy SKUs stripped, and extract carton specs from the description images."*
-3. **Fast Market Price Sweep:**
-   > *"Run `scan_1688_wholesale_prices` on `portable espresso maker` (`max_items=25`) to estimate median wholesale USD pricing across 1688 suppliers."*
-
----
-
-## Live Benchmark Sample
-
-See [`benchmarks/verified_1688_factories_sample.csv`](benchmarks/verified_1688_factories_sample.csv) and [`benchmarks/README.md`](benchmarks/README.md) for a curated on-category sample from 3 live Apify Cloud FBA sourcing audits (factory integrity scores, direct-manufacturer vs. trader split, true wholesale USD prices, MOQs, and sea freight estimates).
-
----
-
-## Running Unit Tests
-
-```bash
-python3 -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -p "test_*.py" -v
 ```

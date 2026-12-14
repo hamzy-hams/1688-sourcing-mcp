@@ -180,6 +180,55 @@ class TestMcpServerProtocolAndTools(unittest.TestCase):
         _, json_part = raw_out.split(b"\r\n\r\n", 1)
         self.assertEqual(json.loads(json_part.decode("utf-8"))["id"], 7)
 
+    def test_v02_filter_arguments_and_cli_delegation(self) -> None:
+        payload = server.build_actor_input(
+            "search_verified_1688_factories",
+            {
+                "keyword": "316 stainless steel tumbler",
+                "max_items": 8,
+                "min_factory_score": 68,
+                "one_per_supplier": True,
+                "max_moq": 250,
+                "price_min_usd": 1.8,
+                "price_max_usd": 6.5,
+                "province": "Zhejiang",
+                "city": "Yongkang",
+                "exclude_keywords": ["lid only", "配件"],
+                "max_total_charge_usd": 0.05,
+            },
+        )
+        self.assertEqual(payload["keywords"], ["316 stainless steel tumbler"])
+        self.assertTrue(payload["onePerSupplier"])
+        self.assertEqual(payload["maxMoq"], 250)
+        self.assertEqual(payload["priceMin"], 1.8)
+        self.assertEqual(payload["priceMax"], 6.5)
+        self.assertEqual(payload["province"], "Zhejiang")
+        self.assertEqual(payload["city"], "Yongkang")
+        self.assertEqual(payload["excludeKeywords"], ["lid only", "配件"])
+        self.assertEqual(payload["maxTotalChargeUsd"], 0.05)
+
+        audit_payload = server.build_actor_input(
+            "audit_1688_offer_urls",
+            {"offer_urls": ["741928371923"], "max_total_charge_usd": 0.02},
+        )
+        self.assertEqual(audit_payload["maxTotalChargeUsd"], 0.02)
+
+        with self.assertRaises(server.McpToolError):
+            server.build_actor_input(
+                "scan_1688_wholesale_prices",
+                {"keyword": "tumbler", "price_min_usd": 10.0, "price_max_usd": 5.0},
+            )
+
+        with mock.patch("sourcing_1688_mcp.cli.main", return_value=0) as mocked_cli:
+            rc = server.main(["--help"])
+            self.assertEqual(rc, 0)
+            mocked_cli.assert_called_once_with(["--help"])
+
+        with mock.patch("sourcing_1688_mcp.server.serve_stdio") as mocked_stdio:
+            rc = server.main([])
+            self.assertEqual(rc, 0)
+            mocked_stdio.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

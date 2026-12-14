@@ -5,14 +5,24 @@
     "url": "https://github.com/hamzy-hams"
   },
   "metadata": {
-    "description": "1688.com factory verification, decoy/accessory-bait filtering, and true USD wholesale sourcing via Apify.",
-    "version": "0.1.1"
+    "description": "1688.com factory verification, decoy/accessory-bait filtering, and true USD wholesale sourcing via Zero-MCP Skill, CLI, or MCP.",
+    "version": "0.2.0"
   },
   "plugins": [
     {
-      "name": "1688-sourcing",
-      "description": "Search 1688.com in English, audit factory integrity, filter decoy SKUs, and compute true USD wholesale landed estimates.",
-      "version": "0.1.1",
+      "name": "1688-sourcing-skill",
+      "description": "Recommended (Zero-MCP): Lightweight 1688 factory verification & true USD wholesale sourcing skill via one-shot uvx CLI or curl (~40 idle tokens).",
+      "version": "0.2.0",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/1688-sourcing"
+      ]
+    },
+    {
+      "name": "1688-sourcing-mcp",
+      "description": "Streamable HTTP MCP server for 1688.com factory integrity auditing, decoy SKU stripping, and true USD wholesale landed estimates via Apify.",
+      "version": "0.2.0",
       "source": "./",
       "mcpServers": {
         "1688-sourcing": {

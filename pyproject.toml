@@ -1,26 +1,42 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "1688-sourcing-mcp"
-version = "0.1.1"
-description = "Zero-dependency MCP stdio server for 1688 factory verification, decoy SKU filtering, and true USD wholesale sourcing via Apify."
+version = "0.2.0"
+description = "Zero-dependency CLI, Zero-MCP Agent Skill, and MCP stdio server for 1688.com factory verification, decoy SKU filtering, and true USD wholesale sourcing."
 readme = "README.md"
-requires-python = ">=3.11"
-license = { text = "MIT" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   { name = "hamyhams" }
 ]
-keywords = ["mcp", "1688", "sourcing", "alibaba", "fba", "apify", "b2b"]
+keywords = ["mcp", "1688", "sourcing", "alibaba", "fba", "apify", "b2b", "cli", "agent-skills"]
 dependencies = []
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Internet :: WWW/HTTP",
+  "Topic :: Office/Business",
+]
 
 [project.urls]
 Homepage = "https://github.com/hamzy-hams/1688-sourcing-mcp"
 Repository = "https://github.com/hamzy-hams/1688-sourcing-mcp"
 "Apify Actor" = "https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence"
+"OpenAPI Schema" = "https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/openapi.json"
 
 [project.scripts]
+1688-sourcing = "sourcing_1688_mcp.cli:main"
 1688-sourcing-mcp = "sourcing_1688_mcp.server:main"
 
 [tool.setuptools.packages.find]
