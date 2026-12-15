@@ -1,0 +1,219 @@
+{
+  "name": "Weekly 1688 Supplier Price, MOQ & Factory Integrity Drift Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly 1688 Supplier Price & MOQ Drift Monitor (Recurring Cron)\n1. Create a **Header Auth** credential in n8n (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`).\n2. Put your shortlisted 1688 supplier offer URLs and baseline USD/MOQ expectations inside **Supplier Watchlist & Thresholds**.\n3. Runs automatically every **Monday at 08:00** (`$0.0035` per audited URL — auditing 10 suppliers weekly costs **$0.14/month**, well inside Apify's free $5/mo tier).\n4. Connect Slack, Telegram, Email, or Google Sheets to the **TRUE** branch of **Any Price / MOQ Alert?** to receive instant notifications when a factory raises prices, hikes MOQ, or slips in Factory Integrity Score.",
+        "height": 250,
+        "width": 700
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000001",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000002",
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "w1",
+              "name": "offer_urls",
+              "value": "[\"https://detail.1688.com/offer/642701022199.html\"]",
+              "type": "array"
+            },
+            {
+              "id": "w2",
+              "name": "max_acceptable_fob_usd",
+              "value": 3.5,
+              "type": "number"
+            },
+            {
+              "id": "w3",
+              "name": "max_acceptable_moq",
+              "value": 500,
+              "type": "number"
+            },
+            {
+              "id": "w4",
+              "name": "min_factory_score",
+              "value": 55,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000003",
+      "name": "Supplier Watchlist & Thresholds",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"offerUrlsOrIds\": {{ JSON.stringify($json.offer_urls) }},\n  \"maxItems\": {{ $json.offer_urls.length }},\n  \"includeFullDetails\": true,\n  \"aiNormalizeEnglish\": true,\n  \"onlyVerifiedManufacturers\": false,\n  \"maxTotalChargeUsd\": 0.10\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000004",
+      "name": "Audit 1688 Suppliers (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Supplier Watchlist & Thresholds').first().json;\nconst maxFob = Number(cfg.max_acceptable_fob_usd || 999999);\nconst maxMoq = Number(cfg.max_acceptable_moq || 999999);\nconst minScore = Number(cfg.min_factory_score || 55);\n\nreturn $input.all().map((entry) => {\n  const d = entry.json;\n  const fi = d.factory_intelligence || {};\n  const fobMin = Number(d.effective_wholesale_min_usd || 0);\n  const moq = Number(d.moq || 0);\n  const score = Number(fi.integrity_score ?? 0);\n\n  const alerts = [];\n  if (fobMin > maxFob) alerts.push(`FOB $${fobMin} > cap $${maxFob}`);\n  if (moq > maxMoq) alerts.push(`MOQ ${moq} > cap ${maxMoq}`);\n  if (score < minScore) alerts.push(`Factory score ${score} < ${minScore}`);\n\n  return {\n    json: {\n      checked_at_utc: new Date().toISOString(),\n      has_alert: alerts.length > 0,\n      alert_summary: alerts.join(' | ') || 'OK',\n      offer_id: d.offer_id,\n      factory_name_en: fi.company_name_en || '',\n      classification: fi.classification || 'unknown',\n      factory_score: score,\n      product_title_en: d.title_en || d.title_zh || '',\n      fob_min_usd: fobMin,\n      fob_max_usd: d.effective_wholesale_max_usd ?? fobMin,\n      moq,\n      sea_freight_usd: d.estimated_sea_freight_usd_per_unit ?? 0,\n      decoy_sku_stripped: Boolean(d.has_decoy_pricing),\n      risk_flags: (fi.risk_flags || []).join(', '),\n      offer_url: d.url\n    }\n  };\n});"
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000005",
+      "name": "Evaluate Price, MOQ & Integrity Drift",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        950,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-alert-1",
+              "leftValue": "={{ $json.has_alert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000006",
+      "name": "Any Price / MOQ Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Supplier Watchlist & Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supplier Watchlist & Thresholds": {
+      "main": [
+        [
+          {
+            "node": "Audit 1688 Suppliers (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit 1688 Suppliers (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Price, MOQ & Integrity Drift",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Price, MOQ & Integrity Drift": {
+      "main": [
+        [
+          {
+            "node": "Any Price / MOQ Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "1688-sourcing"
+    },
+    {
+      "name": "monitoring"
+    },
+    {
+      "name": "apify"
+    }
+  ]
+}

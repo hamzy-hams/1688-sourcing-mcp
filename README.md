@@ -8,6 +8,7 @@
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.hamzy--hams%2F1688--sourcing--mcp-blue)](https://registry.modelcontextprotocol.io)
 [![Glama MCP Score](https://glama.ai/mcp/servers/hamzy-hams/1688-sourcing-mcp/badges/score.svg)](https://glama.ai/mcp/servers/hamzy-hams/1688-sourcing-mcp)
 [![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
+[![n8n Workflows](https://img.shields.io/badge/n8n-Importable%20Workflows-EA4B71?logo=n8n)](https://github.com/hamzy-hams/1688-sourcing-mcp/tree/main/workflows)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Python%20Stdlib)-brightgreen)](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/pyproject.toml)
 
 **100% zero-dependency Python CLI (`1688-sourcing`), Zero-MCP Agent Skill (~40 idle tokens), OpenAPI 3.1 Action, and stdio MCP server** wrapping the Apify 1688 sourcing suite: [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence) and [**1688 Reverse Image Factory Finder (`hamyhams/1688-reverse-image-factory-finder`)**](https://apify.com/hamyhams/1688-reverse-image-factory-finder).
@@ -82,9 +83,12 @@ pip install 1688-sourcing-mcp
 1688-sourcing --help
 ```
 
-### 3. OpenAPI 3.1 & Synchronous REST (`curl`, Custom GPTs, Dify.ai, Vertex, n8n)
+### 3. Ready-to-Import n8n Workflows, OpenAPI 3.1 & Synchronous REST (`curl`, Custom GPTs, Dify.ai, Vertex)
 
-- **1-Click OpenAPI 3.1 Schema Import URL** (for OpenAI Custom GPT Actions, Dify.ai Custom Tools, and Vertex Agent Builder; select **Bearer** auth with your `APIFY_TOKEN`, operation `run1688FactoryIntelligence`):
+- **Ready-to-Import n8n Workflow JSONs (Zero Custom Nodes Required):**
+  - [**`workflows/n8n-amazon-photo-to-1688-factory-sheet.json`**](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/workflows/n8n-amazon-photo-to-1688-factory-sheet.json) — Paste any Amazon / Shopify / TikTok product photo URL + target retail USD -> find verified direct 1688 factories & compute landed Sea/Air USD margin.
+  - [**`workflows/n8n-weekly-1688-supplier-price-moq-monitor.json`**](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/workflows/n8n-weekly-1688-supplier-price-moq-monitor.json) — Automated Monday 08:00 cron monitor alerting when shortlisted 1688 factories raise FOB USD prices, hike MOQ, or drop in Factory Integrity Score (`$0.14/month` for 10 suppliers).
+- **1-Click OpenAPI 3.1 Schema Import URL** (for OpenAI Custom GPT Actions, Dify.ai Custom Tools, and Vertex Agent Builder; select **Bearer** auth with your `APIFY_TOKEN`, operation `run1688FactoryIntelligence` or `run1688ReverseImageFactoryFinder`):
   ```text
   https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/openapi.json
   ```
@@ -108,7 +112,7 @@ pip install 1688-sourcing-mcp
 
 ### 4. MCP Server (Claude Desktop, Cursor, Windsurf, VS Code Copilot)
 
-Published on the **Official MCP Registry** as `io.github.hamzy-hams/1688-sourcing-mcp`. Run locally via `uvx` (stdio) or connect via Streamable HTTP (`https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence`):
+Published on the **Official MCP Registry** as `io.github.hamzy-hams/1688-sourcing-mcp`. Run locally via `uvx` (stdio) or connect via Streamable HTTP (`https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence,hamyhams/1688-reverse-image-factory-finder`):
 
 ```json
 {
@@ -137,6 +141,7 @@ You can also inspect the server on [**Glama (`hamzy-hams/1688-sourcing-mcp`)**](
 | `search_verified_1688_factories` | `1688-sourcing search` | `$0.0035 / factory` | Search 1688 in English/Chinese and return **only verified/likely direct manufacturers** (`min_factory_score=60` default). Supports `one_per_supplier`, `max_moq`, `price_min_usd`, `price_max_usd`, `province`, `city`, `exclude_keywords`, `max_total_charge_usd`. Filtered middlemen = `$0`. |
 | `audit_1688_offer_urls` | `1688-sourcing audit` | `$0.0035 / offer` (+ `$0.002` conditional OCR) | Deep-audit specific `detail.1688.com` / `m.1688.com` URLs or offer IDs for 0–100 Factory Integrity Score, SGS/TÜV/Super Factory signals, decoy SKU stripping, and description-image spec charts. |
 | `scan_1688_wholesale_prices` | `1688-sourcing scan` | `$0.0010 / card` | Fast bulk search card scan (`max_items=20` default) for rapid USD price discovery and deterministic factory screening. |
+| `search_1688_by_image` | `1688-sourcing image` | `$0.0035 / match` | Reverse-image search on 1688.com from Amazon, Shopify, TikTok, or AliExpress product photo URLs (or existing 1688 offer links) with `$0` pre-billing trader & ad filtering, `¥1` decoy SKU stripping, and landed USD freight estimates. |
 
 ---
 

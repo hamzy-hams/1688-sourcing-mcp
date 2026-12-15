@@ -1,0 +1,160 @@
+{
+  "name": "Amazon/Shopify Product Photo to Verified 1688 Factory & FBA Margin Sheet",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Amazon / Shopify Photo -> Verified 1688 Direct Factories\n1. Create a **Header Auth** credential in n8n (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`). Free Apify accounts include **$5/month** (~1,400 visual factory matches).\n2. Edit the **Set Product Photo & Retail Target** node with any Amazon, Shopify, TikTok, or AliExpress product image URL and your target retail USD price.\n3. Click **Test workflow** — trading middlemen (`经销批发`), sponsored ads, and `¥1` bait SKUs are dropped automatically before billing ($0), returning ready-to-export factory rows with true landed USD margin.",
+        "height": 230,
+        "width": 660
+      },
+      "id": "b7c0d111-1111-4111-8111-000000000001",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b7c0d111-1111-4111-8111-000000000002",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "product_image_url",
+              "value": "https://m.media-amazon.com/images/I/61Cev2aFG5L._AC_SX695_.jpg",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "target_retail_usd",
+              "value": 24.99,
+              "type": "number"
+            },
+            {
+              "id": "a3",
+              "name": "max_factories",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "max_budget_usd",
+              "value": 0.05,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b7c0d111-1111-4111-8111-000000000003",
+      "name": "Set Product Photo & Retail Target",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/hamyhams~1688-reverse-image-factory-finder/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"imageUrls\": [{{ JSON.stringify($json.product_image_url) }}],\n  \"maxResultsPerImage\": {{ $json.max_factories }},\n  \"onlyVerifiedManufacturers\": true,\n  \"onePerSupplier\": true,\n  \"excludeAds\": true,\n  \"maxTotalChargeUsd\": {{ $json.max_budget_usd }}\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "b7c0d111-1111-4111-8111-000000000004",
+      "name": "1688 Reverse Image Factory Finder (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const targetRetail = $('Set Product Photo & Retail Target').first().json.target_retail_usd || 24.99;\nconst platformFeeRate = 0.15; // e.g. 15% referral fee\n\nreturn $input.all().map((entry) => {\n  const d = entry.json;\n  const fi = d.factory_intelligence || {};\n  const fobUsd = Number(d.effective_wholesale_min_usd || 0);\n  const seaUsd = Number(d.estimated_sea_freight_usd_per_unit || 0);\n  const airUsd = Number(d.estimated_air_freight_usd_per_unit || 0);\n  const landedSeaUsd = Number((fobUsd + seaUsd).toFixed(2));\n  const landedAirUsd = Number((fobUsd + airUsd).toFixed(2));\n  const estNetProfitSea = Number((targetRetail * (1 - platformFeeRate) - landedSeaUsd).toFixed(2));\n  const estGrossMarginPct = targetRetail > 0\n    ? Number(((estNetProfitSea / targetRetail) * 100).toFixed(1))\n    : 0;\n\n  return {\n    json: {\n      match_rank: d.match_rank,\n      similarity_score: d.similarity_score,\n      factory_score: fi.integrity_score ?? 0,\n      classification: fi.classification || 'unknown',\n      factory_name_en: fi.company_name_en || '',\n      location_en: fi.location_en || '',\n      product_title_en: d.title_en || d.title_zh || '',\n      moq: d.moq ?? 1,\n      fob_min_usd: fobUsd,\n      fob_max_usd: d.effective_wholesale_max_usd ?? fobUsd,\n      sea_freight_usd: seaUsd,\n      landed_sea_cost_usd: landedSeaUsd,\n      landed_air_cost_usd: landedAirUsd,\n      target_retail_usd: targetRetail,\n      est_profit_per_unit_usd: estNetProfitSea,\n      est_margin_after_15pct_fee: `${estGrossMarginPct}%`,\n      decoy_sku_stripped: Boolean(d.has_decoy_pricing),\n      verification_signals: (fi.verification_signals || []).join(', '),\n      offer_url: d.url,\n      offer_id: d.offer_id\n    }\n  };\n}).sort((a, b) => b.json.factory_score - a.json.factory_score);"
+      },
+      "id": "b7c0d111-1111-4111-8111-000000000005",
+      "name": "Compute Landed USD Cost & Gross Margin",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        360
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Product Photo & Retail Target",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Product Photo & Retail Target": {
+      "main": [
+        [
+          {
+            "node": "1688 Reverse Image Factory Finder (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1688 Reverse Image Factory Finder (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Compute Landed USD Cost & Gross Margin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "1688-sourcing"
+    },
+    {
+      "name": "ecommerce"
+    },
+    {
+      "name": "apify"
+    }
+  ]
+}

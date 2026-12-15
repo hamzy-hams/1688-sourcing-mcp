@@ -8,6 +8,7 @@
 - PyPI Package (`1688-sourcing-mcp`): https://pypi.org/project/1688-sourcing-mcp/
 - GitHub Repository: https://github.com/hamzy-hams/1688-sourcing-mcp
 - OpenAPI 3.1 Schema (Custom GPTs, Dify.ai, Vertex Agent Builder): https://raw.githubusercontent.com/hamzy-hams/1688-sourcing-mcp/main/openapi.json
+- Importable n8n Workflows (Photo-to-Factory & Weekly Supplier Monitor): https://github.com/hamzy-hams/1688-sourcing-mcp/tree/main/workflows
 - Remote Streamable HTTP MCP: https://mcp.apify.com/?tools=hamyhams/1688-ai-sourcing-factory-intelligence,hamyhams/1688-reverse-image-factory-finder
 - Synchronous REST API (Keyword/Audit): POST https://api.apify.com/v2/acts/hamyhams~1688-ai-sourcing-factory-intelligence/run-sync-get-dataset-items (Header: `Authorization: Bearer $APIFY_TOKEN`)
 - Synchronous REST API (Reverse Image): POST https://api.apify.com/v2/acts/hamyhams~1688-reverse-image-factory-finder/run-sync-get-dataset-items (Header: `Authorization: Bearer $APIFY_TOKEN`)
