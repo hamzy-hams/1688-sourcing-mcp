@@ -3,17 +3,50 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Weekly 1688 Supplier Price & MOQ Drift Monitor (Recurring Cron)\n1. Create a **Header Auth** credential in n8n (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`).\n2. Put your shortlisted 1688 supplier offer URLs and baseline USD/MOQ expectations inside **Supplier Watchlist & Thresholds**.\n3. Runs automatically every **Monday at 08:00** (`$0.0035` per audited URL — auditing 10 suppliers weekly costs **$0.14/month**, well inside Apify's free $5/mo tier).\n4. Connect Slack, Telegram, Email, or Google Sheets to the **TRUE** branch of **Any Price / MOQ Alert?** to receive instant notifications when a factory raises prices, hikes MOQ, or slips in Factory Integrity Score.",
-        "height": 250,
-        "width": 700
+        "content": "## Weekly 1688 Supplier Price, MOQ & Factory Integrity Drift Monitor\n\n### How it works\nThis workflow protects e-commerce sourcing teams against silent supplier cost creep on 1688.com. Every Monday at 08:00, it audits your shortlisted 1688 factory URLs via the Apify `1688-ai-sourcing-factory-intelligence` endpoint, strips `¥1` decoy bait SKUs, normalizes live wholesale tiers into true FOB USD, and compares each supplier's price, MOQ, and Factory Integrity Score (0–100) against your configured thresholds. Any supplier breaching your caps is routed to the `TRUE` alert branch.\n\n### Setup\n1. Create a free Apify account ($5/month included — auditing 10 supplier URLs weekly costs ~$0.14/month).\n2. In n8n, create a **Header Auth** credential (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`) and select it in **Audit 1688 Suppliers (Apify)**.\n3. Open **Supplier Watchlist & Thresholds** and replace `offer_urls` and your USD/MOQ/score caps.\n4. Click **Test workflow** to verify output items before activating the schedule.\n\n### Customization\n- Connect Slack, Telegram, Email, or Google Sheets to the **TRUE** output of **Any Price / MOQ Alert?** to receive instant drift alerts, or log the **FALSE** output for weekly historical price tracking.",
+        "height": 440,
+        "width": 520,
+        "color": 1
       },
       "id": "c8d0e222-2222-4222-8222-000000000001",
-      "name": "Setup Guide",
+      "name": "Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        60
+        -340,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Schedule & Watchlist Thresholds\nTriggers weekly on Monday 08:00 and loads your 1688 offer URLs plus acceptable FOB USD, MOQ, and Factory Score limits.",
+        "height": 250,
+        "width": 430,
+        "color": 7
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000007",
+      "name": "Section: Trigger & Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Live 1688 Audit & Drift Routing\nFetches live 1688 factory & SKU data via Apify, evaluates price/MOQ/score drift per supplier, and routes breaches to the `TRUE` branch.",
+        "height": 250,
+        "width": 730,
+        "color": 7
+      },
+      "id": "c8d0e222-2222-4222-8222-000000000008",
+      "name": "Section: Audit & Alerting",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        670,
+        240
       ]
     },
     {
@@ -48,7 +81,7 @@
             {
               "id": "w1",
               "name": "offer_urls",
-              "value": "[\"https://detail.1688.com/offer/642701022199.html\"]",
+              "value": "=[\"https://detail.1688.com/offer/642701022199.html\"]",
               "type": "array"
             },
             {
@@ -130,7 +163,7 @@
             {
               "id": "cond-alert-1",
               "leftValue": "={{ $json.has_alert }}",
-              "rightValue": true,
+              "rightValue": "",
               "operator": {
                 "type": "boolean",
                 "operation": "true",

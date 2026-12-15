@@ -3,17 +3,50 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Amazon / Shopify Photo -> Verified 1688 Direct Factories\n1. Create a **Header Auth** credential in n8n (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`). Free Apify accounts include **$5/month** (~1,400 visual factory matches).\n2. Edit the **Set Product Photo & Retail Target** node with any Amazon, Shopify, TikTok, or AliExpress product image URL and your target retail USD price.\n3. Click **Test workflow** — trading middlemen (`经销批发`), sponsored ads, and `¥1` bait SKUs are dropped automatically before billing ($0), returning ready-to-export factory rows with true landed USD margin.",
-        "height": 230,
-        "width": 660
+        "content": "## Amazon/Shopify Product Photo to Verified 1688 Factory & FBA Margin Sheet\n\n### How it works\nThis workflow turns any e-commerce competitor product photo (Amazon, Shopify, TikTok Shop, or AliExpress) into a ranked shortlist of verified direct 1688.com manufacturers with true landed USD unit economics. It calls the Apify `1688-reverse-image-factory-finder` endpoint with pre-billing middleman filtering (`onlyVerifiedManufacturers: true`), strips `¥1` decoy bait SKUs, adds estimated sea/air freight per unit, and computes net profit and gross margin after a 15% marketplace referral fee.\n\n### Setup\n1. Create a free Apify account ($5/month credit included, covering ~1,400 visual factory matches).\n2. In n8n, create a **Header Auth** credential (`Name: Authorization`, `Value: Bearer apify_api_YOUR_TOKEN`) and attach it to **1688 Reverse Image Factory Finder (Apify)**.\n3. Edit **Set Product Photo & Retail Target** with your product image URL and target retail USD price.\n4. Click **Test workflow** to inspect ranked factory rows.\n\n### Customization\n- Append a **Google Sheets**, **Airtable**, or **Notion** node after **Compute Landed USD Cost & Gross Margin** to auto-log profitable factory candidates, or adjust `platformFeeRate` inside the Code node for your sales channel.",
+        "height": 440,
+        "width": 520,
+        "color": 1
       },
       "id": "b7c0d111-1111-4111-8111-000000000001",
-      "name": "Setup Guide",
+      "name": "Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        80
+        -340,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Product Image & Target Retail Input\nDefines the competitor product photo URL, target retail USD price, max factories to return, and per-run USD safety cap.",
+        "height": 250,
+        "width": 430,
+        "color": 7
+      },
+      "id": "b7c0d111-1111-4111-8111-000000000006",
+      "name": "Section: Sourcing Input",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Visual 1688 Factory Match & Landed Margin\nRuns visual search against 1688 factories (dropping trading resellers & ads at $0) and calculates landed sea/air USD profit.",
+        "height": 250,
+        "width": 510,
+        "color": 7
+      },
+      "id": "b7c0d111-1111-4111-8111-000000000007",
+      "name": "Section: Factory Match & Margin",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        670,
+        240
       ]
     },
     {
