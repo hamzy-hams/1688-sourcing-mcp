@@ -430,21 +430,39 @@ class TestDistributionAssetsAndVersionParity(unittest.TestCase):
     def test_n8n_workflows_valid_and_use_zero_custom_nodes(self) -> None:
         wf_dir = REPO_ROOT / "workflows"
         expected = {
-            "n8n-amazon-photo-to-1688-factory-sheet.json": "hamyhams~1688-reverse-image-factory-finder",
-            "n8n-weekly-1688-supplier-price-moq-monitor.json": "hamyhams~1688-ai-sourcing-factory-intelligence",
+            "n8n-amazon-photo-to-1688-factory-sheet.json": [
+                "hamyhams~1688-reverse-image-factory-finder",
+                "hamyhams~1688-ai-sourcing-factory-intelligence",
+            ],
+            "n8n-weekly-1688-supplier-price-moq-monitor.json": [
+                "hamyhams~1688-ai-sourcing-factory-intelligence",
+            ],
         }
-        for filename, expected_actor in expected.items():
+        for filename, expected_actors in expected.items():
             path = wf_dir / filename
             self.assertTrue(path.is_file(), filename)
             wf = json.loads(path.read_text(encoding="utf-8"))
             self.assertTrue(wf.get("name"))
             nodes = wf.get("nodes") or []
             node_names = {n["name"] for n in nodes}
+            self.assertEqual(len(node_names), len(nodes), filename)
             self.assertGreaterEqual(len(node_names), 4)
             for n in nodes:
                 self.assertTrue(n["type"].startswith("n8n-nodes-base."), n["type"])
+            stickies = [n for n in nodes if n["type"] == "n8n-nodes-base.stickyNote"]
+            for i, a in enumerate(stickies):
+                ax1, ay1 = a["position"]
+                ax2, ay2 = ax1 + a["parameters"]["width"], ay1 + a["parameters"]["height"]
+                for b in stickies[i + 1 :]:
+                    bx1, by1 = b["position"]
+                    bx2, by2 = bx1 + b["parameters"]["width"], by1 + b["parameters"]["height"]
+                    self.assertTrue(
+                        ax2 <= bx1 or bx2 <= ax1 or ay2 <= by1 or by2 <= ay1,
+                        f"Sticky overlap in {filename}: {a['name']} vs {b['name']}",
+                    )
             raw = json.dumps(wf)
-            self.assertIn(expected_actor, raw)
+            for expected_actor in expected_actors:
+                self.assertIn(expected_actor, raw)
             self.assertNotIn("apify_api_", raw.replace("apify_api_YOUR_TOKEN", ""))
             for src, targets in (wf.get("connections") or {}).items():
                 self.assertIn(src, node_names)
