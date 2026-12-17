@@ -470,6 +470,54 @@ class TestDistributionAssetsAndVersionParity(unittest.TestCase):
                     for edge in branch:
                         self.assertIn(edge["node"], node_names)
 
+    def test_hermes_portable_plugin_manifest_and_skill(self) -> None:
+        plugin_root = REPO_ROOT / "hermes-plugin"
+        manifest = json.loads((plugin_root / "plugin.json").read_text(encoding="utf-8"))
+        mcp_cfg = json.loads((plugin_root / "mcp.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(manifest["$schema"], "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
+        self.assertEqual(manifest["name"], "1688-sourcing")
+        self.assertEqual(manifest["version"], sourcing_1688_mcp.__version__)
+        self.assertEqual(mcp_cfg["$schema"], "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json")
+
+        servers = mcp_cfg["mcpServers"]
+        self.assertEqual(list(servers.keys()), ["1688-sourcing-apify"])
+        self.assertEqual(servers["1688-sourcing-apify"]["type"], "streamable-http")
+        self.assertTrue(servers["1688-sourcing-apify"]["url"].startswith("https://mcp.apify.com/?tools="))
+
+        hermes_servers = manifest["extensions"]["com.nousresearch.hermes"]["servers"]
+        self.assertEqual(set(hermes_servers.keys()), set(servers.keys()))
+        apify_policy = hermes_servers["1688-sourcing-apify"]
+        self.assertEqual(apify_policy["trust"], "untrusted")
+        self.assertEqual(apify_policy["spend_limit"], 5)
+        self.assertEqual(apify_policy["cost_unit"], "USD")
+        for tool_name in (
+            "hamyhams--1688-ai-sourcing-factory-intelligence",
+            "hamyhams--1688-reverse-image-factory-finder",
+        ):
+            self.assertIn(tool_name, apify_policy["costs"])
+
+        disallowed_suffixes = {".py", ".js", ".mjs", ".cjs", ".ts", ".sh", ".bash"}
+        for path in plugin_root.rglob("*"):
+            self.assertFalse(path.is_symlink(), f"Symlink not allowed: {path}")
+            if path.is_file():
+                self.assertNotIn(path.suffix.lower(), disallowed_suffixes, f"Code file not allowed: {path}")
+
+        skill_path = plugin_root / "skills" / "1688-factory-sourcing" / "SKILL.md"
+        self.assertTrue(skill_path.is_file())
+        skill_text = skill_path.read_text(encoding="utf-8")
+        self.assertTrue(skill_text.startswith("---\n"))
+        _, fm_block, _ = skill_text.split("---\n", 2)
+        fm_lines = {
+            line.split(":", 1)[0].strip(): line.split(":", 1)[1].strip()
+            for line in fm_block.strip().splitlines()
+            if ":" in line
+        }
+        self.assertEqual(fm_lines.get("name"), "1688-factory-sourcing")
+        self.assertTrue(0 < len(fm_lines.get("description", "")) < 1024)
+        self.assertTrue((plugin_root / "README.md").is_file())
+        self.assertTrue((plugin_root / "LICENSE").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

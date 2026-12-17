@@ -134,6 +134,13 @@ Published on the **Official MCP Registry** as `io.github.hamzy-hams/1688-sourcin
 
 You can also inspect the server on [**Glama (`hamzy-hams/1688-sourcing-mcp`)**](https://glama.ai/mcp/servers/hamzy-hams/1688-sourcing-mcp) to browse its tool schemas, check its quality score, or test it online with [Glama MCP Inspector](https://glama.ai/mcp/inspector).
 
+**Hermes Agent (`>=0.23.0`):** A portable, configuration-only Agent Plugins v1 package (no local code, `trust: untrusted`, USD 5/chat spend limit) lives in [`hermes-plugin/`](hermes-plugin/README.md):
+
+```bash
+hermes plugins install https://github.com/hamzy-hams/1688-sourcing-mcp#hermes-plugin --no-enable
+hermes plugins enable 1688-sourcing
+```
+
 ---
 
 ## Exposed MCP Tools & CLI Mapping

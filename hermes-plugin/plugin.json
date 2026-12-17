@@ -1,0 +1,54 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "1688-sourcing",
+  "version": "0.3.0",
+  "description": "Find verified 1688.com OEM factories from English keywords, 1688 URLs, or product photos (Amazon, Shopify, TikTok). Filters out trading middlemen before billing, strips ¥1 bait SKUs, and returns B2B English specs with true USD wholesale tiers and freight estimates via Apify's hosted MCP server, paid per result on your own Apify account.",
+  "author": {
+    "name": "Hamas A. Rahman",
+    "email": "nexthamas95@gmail.com",
+    "url": "https://github.com/hamzy-hams"
+  },
+  "homepage": "https://github.com/hamzy-hams/1688-sourcing-mcp#readme",
+  "repository": "https://github.com/hamzy-hams/1688-sourcing-mcp",
+  "license": "MIT",
+  "keywords": [
+    "1688",
+    "sourcing",
+    "manufacturing",
+    "factory-verification",
+    "reverse-image-search",
+    "ecommerce",
+    "amazon-fba",
+    "wholesale",
+    "supply-chain",
+    "apify"
+  ],
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "1688-sourcing-apify": {
+          "trust": "untrusted",
+          "timeout": 240,
+          "costs": {
+            "hamyhams--1688-ai-sourcing-factory-intelligence": {
+              "credits": [
+                0.001,
+                0.105
+              ],
+              "note": "USD 0.0035 per verified factory offer (USD 0.0010 per fast search card, plus USD 0.0020 optional image OCR); 15 offers default, 30 max"
+            },
+            "hamyhams--1688-reverse-image-factory-finder": {
+              "credits": [
+                0.0035,
+                0.07
+              ],
+              "note": "USD 0.0035 flat per visual factory match; 10 matches default, 20 max"
+            }
+          },
+          "spend_limit": 5,
+          "cost_unit": "USD"
+        }
+      }
+    }
+  }
+}
