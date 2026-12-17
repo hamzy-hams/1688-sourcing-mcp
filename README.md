@@ -10,6 +10,8 @@
 [![mcptry status & score](https://mcptry.com/badge/io.github.hamzy-hams/1688-sourcing-mcp.svg)](https://mcptry.com/servers/io.github.hamzy-hams/1688-sourcing-mcp)
 [![n8n Workflows](https://img.shields.io/badge/n8n-Importable%20Workflows-EA4B71?logo=n8n)](https://github.com/hamzy-hams/1688-sourcing-mcp/tree/main/workflows)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20(Python%20Stdlib)-brightgreen)](https://github.com/hamzy-hams/1688-sourcing-mcp/blob/main/pyproject.toml)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-hamzy-hams-1688-sourcing-mcp-48928cb9/badge.svg)](https://www.tensorblock.co/mcp/servers/github-hamzy-hams-1688-sourcing-mcp-48928cb9)
+
 
 **100% zero-dependency Python CLI (`1688-sourcing`), Zero-MCP Agent Skill (~40 idle tokens), OpenAPI 3.1 Action, and stdio MCP server** wrapping the Apify 1688 sourcing suite: [**1688 Scraper & Factory Verifier (`hamyhams/1688-ai-sourcing-factory-intelligence`)**](https://apify.com/hamyhams/1688-ai-sourcing-factory-intelligence) and [**1688 Reverse Image Factory Finder (`hamyhams/1688-reverse-image-factory-finder`)**](https://apify.com/hamyhams/1688-reverse-image-factory-finder).
 
